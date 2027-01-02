@@ -1,0 +1,2942 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Tremolo Tuner</title>
+<style>:root { --ink: #1f2328; --mute: #59636e; --bg: #fbfcfb; --panel: #ffffff; --line: #d5ddd7;
+  --accent: #1F5E3B; --ok: #2e7d32; --warn: #b26a00; --bad: #c62828; --blow: #ffffff; --draw: #dfe7f0;
+  --top: #2f6fb5; --bottom: #c8621b; --target: #1F5E3B; --ref: #b8c2bb; }
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #e6e9e7; --mute: #9aa5a0; --bg: #141816; --panel: #1c211e; --line: #34403a;
+    --accent: #6fc497; --ok: #66bb6a; --warn: #ffb74d; --bad: #ef5350; --blow: #242a27; --draw: #2a3442;
+    --top: #6fa8e8; --bottom: #f0954d; --target: #6fc497; --ref: #4a5650; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); }
+header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+.brand b { font-size: 18px; } .ver { color: var(--mute); font-size: 12px; }
+.mic { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.meterbox { width: 120px; height: 10px; border-radius: 5px; background: var(--line); overflow: hidden; }
+#meter { height: 100%; width: 0; background: var(--ok); transition: width .08s; }
+#meter.low { background: var(--mute); } #meter.clip { background: var(--bad); }
+.rough { font-variant-numeric: tabular-nums; min-width: 9em; }
+nav { display: flex; gap: 4px; padding: 8px 16px 0; flex-wrap: wrap; }
+.tab { border: 1px solid var(--line); border-bottom: none; background: var(--bg); color: var(--ink); padding: 7px 14px; border-radius: 8px 8px 0 0; cursor: pointer; font: inherit; }
+.tab.on { background: var(--panel); font-weight: 600; }
+main { padding: 12px 16px 40px; background: var(--panel); border-top: 1px solid var(--line); max-width: 1100px; }
+button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+button:hover { border-color: var(--accent); }
+#mic { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btns { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; }
+.sep { flex: 0 0 16px; }
+label { display: block; margin: 6px 0; }
+select, input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; max-width: 100%; }
+input[type=number] { width: 5.5em; }
+.params label { display: inline-block; margin-right: 12px; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; margin: 0 0 12px; padding: 8px 12px; min-width: 0; }
+fieldset select, fieldset input:not([type=number]):not([type=file]) { display: block; width: 100%; margin-top: 2px; }
+.params select { display: block; width: 100%; }
+legend { font-weight: 600; padding: 0 4px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 0 14px; }
+.muted { color: var(--mute); } .small { font-size: 13px; }
+.warn { color: var(--warn); }
+.filebtn { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 6px 12px; cursor: pointer; margin: 0; }
+.filebtn input { display: none; }
+.diagram { overflow-x: auto; padding: 6px 16px; background: var(--panel); }
+.diagram svg { min-width: 600px; width: 100%; max-height: 110px; }
+.cell .slot { fill: var(--blow); stroke: var(--line); }
+.cell.draw .slot { fill: var(--draw); }
+.cell .lab, .cell .nm { font-size: 10px; fill: var(--mute); text-anchor: middle; }
+.cell.here .slot { stroke: var(--accent); stroke-width: 2.5; }
+.cell .slot.taped { fill: repeating-linear-gradient(45deg, #999, #999 2px, transparent 2px, transparent 5px); fill: var(--line); opacity: .55; }
+.cell.st-ok .lab { fill: var(--ok); font-weight: 700; }
+.cell.st-warn .lab { fill: var(--warn); font-weight: 700; }
+.cell.st-bad .lab, .cell.st-beat .lab { fill: var(--bad); font-weight: 700; }
+.cell { cursor: pointer; }
+.card { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 8px 0; min-height: 120px; }
+.prompt { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.prompt .big { font-size: 44px; font-weight: 700; }
+.prompt .breath { font-size: 22px; padding: 1px 10px; border-radius: 6px; border: 1px solid var(--line); }
+.prompt .breath.draw { background: var(--draw); } .prompt .note { font-size: 22px; color: var(--mute); }
+.rowtxt { font-size: 18px; margin: 6px 0 10px; }
+.progress { height: 12px; background: var(--line); border-radius: 6px; overflow: hidden; }
+#w-bar { height: 100%; width: 0; background: var(--accent); }
+.count { margin-top: 6px; }
+.last { margin: 10px 0 0; font-variant-numeric: tabular-nums; }
+.table-wrap { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+th { font-weight: 600; background: var(--bg); position: sticky; top: 0; }
+tr[data-i] { cursor: pointer; }
+tr.st-ok td:first-child { border-left: 4px solid var(--ok); }
+tr.st-warn td:first-child { border-left: 4px solid var(--warn); }
+tr.st-bad td:first-child, tr.st-beat td:first-child { border-left: 4px solid var(--bad); }
+tr.st-unmeasured { color: var(--mute); }
+td .c { color: var(--mute); font-size: 12px; } .tag { font-size: 10px; border: 1px solid var(--line); border-radius: 3px; padding: 0 3px; }
+td.adv { min-width: 16em; }
+.gbox svg { width: 100%; max-width: 820px; height: auto; }
+.graph .grid { stroke: var(--line); stroke-width: .6; }
+.graph .tk { stroke: var(--mute); }
+.graph .tick, .graph .axl, .graph .reflab { font-size: 10px; fill: var(--mute); }
+.graph .ref { fill: none; stroke: var(--ref); stroke-width: 1; stroke-dasharray: 3 3; }
+.graph .target { fill: none; stroke: var(--target); stroke-width: 2; }
+.graph text.target { fill: var(--target); stroke: none; font-size: 11px; font-weight: 600; }
+.graph .meas { fill: none; stroke: var(--ink); stroke-width: 1.2; opacity: .6; }
+.graph text.meas { fill: var(--ink); stroke: none; opacity: 1; font-size: 11px; font-weight: 600; }
+.graph .pt { stroke: var(--panel); stroke-width: 2; }
+.graph .pt.st-ok { fill: var(--ok); } .graph .pt.st-warn { fill: var(--warn); } .graph .pt.st-bad, .graph .pt.st-beat { fill: var(--bad); }
+.graph .pt.st-unmeasured { fill: var(--mute); }
+.graph .pt.env { fill: var(--panel) !important; stroke: var(--ink); stroke-width: 1.5; }
+.graph .zero { stroke: var(--mute); stroke-width: 1; }
+.graph .row-top { fill: none; stroke: var(--top); stroke-width: 2; } .graph .dot-top { fill: var(--top); stroke: var(--panel); stroke-width: 2; }
+.graph .row-bottom { fill: none; stroke: var(--bottom); stroke-width: 2; } .graph .dot-bottom { fill: var(--bottom); stroke: var(--panel); stroke-width: 2; }
+.graph text.rowlab { stroke: none; font-size: 11px; font-weight: 600; }
+.graph text.row-top { fill: var(--top); } .graph text.row-bottom { fill: var(--bottom); }
+.readout > div { display: flex; gap: 14px; align-items: baseline; margin: 6px 0; flex-wrap: wrap; }
+.readout .lbl { color: var(--mute); min-width: 6em; } .readout .val { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ok { color: var(--ok); font-weight: 600; } .bad { color: var(--bad); font-weight: 600; }
+.needle { position: relative; height: 18px; border-radius: 9px; background: linear-gradient(90deg, var(--bad), var(--warn) 35%, var(--ok) 46%, var(--ok) 54%, var(--warn) 65%, var(--bad)); margin: 8px 0; max-width: 520px; }
+.needle .mark { position: absolute; top: -4px; width: 4px; height: 26px; background: var(--ink); border-radius: 2px; transform: translateX(-2px); }
+.help { max-width: 820px; } .help h3 { margin-top: 18px; }
+.help table { width: auto; }
+@media print { header, nav, .btns, .expnote, .tonebar, #pane-check, #pane-setup, #pane-map, #pane-tune, #pane-help { display: none !important; } #pane-results { display: block !important; } main { border: none; } }
+
+fieldset.wide { grid-column: 1 / -1; }
+label.inline { display: inline-block; }
+label.inline select { display: inline-block; width: auto; }
+.graph .ref.alt { stroke: var(--mute); stroke-dasharray: 5 3; opacity: .75; }
+
+.recbox { min-height: 0; }
+
+.expnote { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 8px 16px; background: #fff4dc; color: #4a3500; border-bottom: 1px solid #e8cf8f; font-size: 14px; }
+@media (prefers-color-scheme: dark) { .expnote { background: #3a2f12; color: #f3dfa8; border-color: #6b5420; } }
+.expnote button { padding: 0 8px; font-size: 18px; line-height: 1.2; background: transparent; color: inherit; border-color: transparent; }
+.tonebar { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 0 16px 8px; background: var(--panel); }
+.tonebar select { max-width: 22em; }
+.tonebar button { padding: 2px 10px; }
+.inlinesel { display: inline-block !important; width: auto !important; margin-left: 6px; }
+.qrow { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.qrow label { max-width: 100%; }
+.qrow select { display: inline-block; width: auto; max-width: calc(100vw - 110px); }
+.qcard { min-height: 0; }
+.qtop { display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.qnote { font-size: 48px; font-weight: 700; font-variant-numeric: tabular-nums; min-width: 2.2em; }
+.qnote.off { color: var(--warn); }
+.qhole { font-size: 20px; }
+.qline { font-variant-numeric: tabular-nums; }
+.qverdict { margin: 8px 0; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); }
+.qverdict.good { border-color: var(--ok); }
+.qverdict.fix { border-color: var(--warn); }
+.cell.seen .slot { stroke: var(--ok); stroke-width: 2; }
+.cell.seen .lab { fill: var(--ok); font-weight: 700; }
+.cell.heard .slot { fill: var(--accent); fill-opacity: .8; }
+.cell.playing .slot { fill: var(--top); fill-opacity: .6; }
+td .hear { padding: 0 7px; font-size: 12px; }
+.recbox summary { cursor: pointer; }
+.recbox .filebtn { margin-left: 6px; }
+.reclist { font-size: 13.5px; font-variant-numeric: tabular-nums; padding-left: 1.4em; }
+.reclist li.warn { color: var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><b>Tremolo Tuner</b> <span class="ver">version 1.2 · 2027-01-01</span></div>
+  <div class="mic">
+    <button id="mic">Start microphone</button>
+    <div class="meterbox" title="input level"><div id="meter"></div></div>
+    <span id="rough" class="rough">—</span>
+    <span id="micinfo" class="muted small"></span>
+  </div>
+</header>
+<div id="expnote" class="expnote"><span><b>Experimental.</b> This tuner was made to give a feel
+for how wet or dry a tremolo harmonica is tuned. It has not yet been used to tune a harmonica,
+so check its readings against a good tuner before you change a reed.</span>
+<button id="expclose" title="Hide this note" aria-label="Hide this note">×</button></div>
+<nav>
+  <button class="tab" data-tab="check">1 Quick check</button>
+  <button class="tab" data-tab="setup">2 Setup</button>
+  <button class="tab" data-tab="map">3 Map the harp</button>
+  <button class="tab" data-tab="results">4 Results</button>
+  <button class="tab" data-tab="tune">5 Tune</button>
+  <button class="tab" data-tab="help">Help</button>
+</nav>
+<div id="diagram" class="diagram"></div>
+<div class="tonebar small">
+  <span>Click a hole to hear</span>
+  <select id="tone-mode" aria-label="what a click plays">
+    <option value="f">its note (the foundation reed's target)</option>
+    <option value="pair">both reeds at the target beat</option>
+  </select>
+  <button id="tone-stop">Stop</button>
+  <span id="tone-info" class="muted"></span>
+</div>
+
+<main>
+<section id="pane-check" class="pane">
+  <p class="small">A quick check before you measure: start the microphone, then play single holes,
+  one at a time, low and high. The page shows each note and lights the hole it belongs to. If the
+  notes land in the wrong place, the key or octave below doesn't match your harp.</p>
+  <div class="qrow">
+    <label class="inline">Layout <select id="q-layout"></select></label>
+    <label class="inline" id="q-keyrow">Key <select id="q-key"></select></label>
+    <label class="inline">Octave shift <select id="q-octave"><option value="-1">one octave down</option><option value="0">none</option><option value="1">one octave up</option></select></label>
+    <span class="muted small" id="q-a4"></span>
+  </div>
+  <div class="card qcard">
+    <div class="qtop"><span id="q-note" class="qnote">–</span><span id="q-hole" class="qhole"></span></div>
+    <div class="needle"><div class="mark" id="q-needle" style="left:50%"></div></div>
+    <div id="q-line" class="qline muted"></div>
+  </div>
+  <div id="q-verdict" class="qverdict"></div>
+  <div class="btns"><button id="q-reset">Start the check again</button></div>
+  <p class="muted small">With both rows sounding, the reading sits between the two reeds, so a tremolo
+  note usually reads a few cents sharp of its foundation reed. That's normal here; the Map and Tune
+  tabs measure each reed separately.</p>
+</section>
+
+<section id="pane-setup" class="pane" hidden>
+  <div class="grid2">
+    <fieldset>
+      <legend>Harmonica</legend>
+      <label>Saved harps <select id="s-saved"></select></label>
+      <label>Name <input id="s-harpname"></label>
+      <div class="btns"><button id="s-new">New harp</button><button id="s-clear">Clear measurements</button><button id="s-delete">Delete</button></div>
+      <label>Layout <select id="s-layout"></select></label>
+      <div id="s-keyrow"><label>Key <select id="s-key"></select></label></div>
+      <div id="s-custom">
+        <label>Blow notes, low to high <input id="s-blow" placeholder="C4 E4 G4 C5 …"></label>
+        <label>Draw notes, low to high <input id="s-draw" placeholder="D4 F4 A4 B4 …"></label>
+      </div>
+      <label>Octave shift <select id="s-octave"><option value="-1">one octave down</option><option value="0">none</option><option value="1">one octave up</option></select></label>
+      <label>A4 reference <input id="s-a4" type="number" step="0.5" min="400" max="480"> Hz
+        <select id="s-a4preset" class="inlinesel" aria-label="A4 presets">
+          <option value="">presets…</option>
+          <option value="440">440: concert pitch</option>
+          <option value="442">442: Hohner diatonics</option>
+          <option value="443">443: most Asian tremolos; Seydel</option>
+          <option value="445">445: tuned high</option>
+        </select></label>
+      <p class="muted small">Harmonica makers tune a little above A = 440, because a reed goes flat
+      when blown harder. Pat Missin finds Asian tremolos “typically … around A=443Hz”. After a pass,
+      Results shows the A4 your harp is really at.</p>
+      <p id="s-preview" class="muted small"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Tremolo</legend>
+      <label>Foundation (concert-pitch) row <select id="s-found"><option value="auto">work it out</option><option value="top">top row</option><option value="bottom">bottom row</option></select></label>
+      <label>Tremolo row is <select id="s-rowcfg"><option value="sharp">sharp of the foundation (usual)</option><option value="flat">flat of the foundation</option><option value="split">split either side of the note</option></select></label>
+      <label>Target wetness <select id="s-scheme"></select></label>
+      <div id="s-params" class="params"></div>
+      <label>Advice <select id="s-advice"><option value="relative">relative: leave good foundation reeds alone</option><option value="absolute">absolute: every reed to the A4 above</option></select></label>
+      <label>OK within <input id="s-tolc" type="number" step="0.5"> cents and <input id="s-tolb" type="number" step="0.05"> Hz of beat (or 10 %)</label>
+    </fieldset>
+    <fieldset>
+      <legend>Measuring</legend>
+      <label>Order <select id="s-order"><option value="hole">hole order (blow and draw alternate)</option><option value="pitch">pitch order</option></select></label>
+      <label>Row played alone in pass 2 <select id="s-solo"><option value="bottom">bottom row (tape over the top)</option><option value="top">top row (tape over the bottom)</option></select></label>
+      <label>Sensitivity <select id="s-gate"><option value="-60">high (quiet room)</option><option value="-50">normal</option><option value="-40">low (noisy room)</option></select></label>
+    </fieldset>
+    <fieldset class="wide">
+      <legend>How the schemes compare on this harp</legend>
+      <label class="inline">Across the bottom <select class="x-mode"><option value="pitch">notes by pitch</option><option value="hole">holes in order along the harp</option></select></label>
+      <div id="s-compare" class="gbox"></div>
+      <p class="muted small">The beat each scheme asks for, note by note, on the harp chosen above (the highlighted line is the target scheme). Fixed cents doubles the beat every octave; a fixed beat stays flat; Missin's levels and the accordion rule sit between.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Files</legend>
+      <div class="btns"><button id="s-export">Save harp as a file</button><button id="s-csv">Results as CSV</button>
+      <label class="filebtn">Open a harp file <input id="s-import" type="file" accept=".json,application/json"></label></div>
+      <p class="muted small">Measurements are also kept in this browser.</p>
+    </fieldset>
+  </div>
+</section>
+
+<section id="pane-map" class="pane" hidden>
+  <div class="btns">
+    <button id="w-p1">Pass 1: both rows</button>
+    <button id="w-p2">Pass 2: one row alone</button>
+    <button id="w-p3">Pass 3: redo flagged notes</button>
+    <span class="sep"></span>
+    <button id="w-back">Back</button><button id="w-skip">Skip</button><button id="w-stop">Stop</button>
+  </div>
+  <p id="w-status" class="muted small"></p>
+  <div id="w-card" class="card"></div>
+  <details class="card recbox">
+    <summary><b>Measure from a recording</b> <span class="muted">(instead of playing live)</span></summary>
+    <p class="small">Record yourself playing a pass, in the same order as above, holding each note for about 3 seconds (2 seconds for pass 2) with a breath between notes. Any phone voice memo or WAV, M4A or MP3 file will do. The page splits the recording at the breaths, matches each piece to the next expected note (a note left out is skipped, a stray sound is ignored), and measures each one as if played live.</p>
+    <label class="inline">The recording is <select id="rec-pass"><option value="1">pass 1: both rows</option><option value="2">pass 2: one row alone</option></select></label>
+    <label class="inline">starting at <select id="rec-start"></select></label>
+    <label class="filebtn">Choose a recording <input id="rec-file" type="file" accept="audio/*,.wav,.m4a,.mp3,.aac,.ogg,.flac"></label>
+    <div id="rec-out"></div>
+  </details>
+  <p class="muted small">Play each note at a steady, moderate strength, about the same for every note. The page captures automatically once the note has been steady long enough (1.5 s alone, 2.5–3 s with both rows), then waits for you to stop before the next one.</p>
+</section>
+
+<section id="pane-results" class="pane" hidden>
+  <div id="r-summary"></div>
+  <h3>Beat against note</h3>
+  <label class="inline">Across the bottom <select class="x-mode"><option value="pitch">notes by pitch</option><option value="hole">holes in order along the harp</option></select></label>
+  <div id="g-beat" class="gbox"></div>
+  <p class="muted small">Faint lines: Pat Missin's six wetness levels. Dots: green within tolerance, amber close, red needs work; a hollow dot is a beat read from the swell because the two reeds were too close to separate.</p>
+  <div class="table-wrap"><table id="r-table">
+    <thead><tr><th>Hole</th><th></th><th>Note</th><th>Target Hz</th><th>Top reed</th><th>Bottom reed</th><th>Beat Hz</th><th>Target</th><th>Offset c (measured / target)</th><th>Drift c</th><th>Advice</th><th>Hear</th></tr></thead>
+    <tbody></tbody></table></div>
+  <p class="muted small">F marks the foundation reed. Click a row to tune that note. * beat from the swell.</p>
+  <h3>Tremolo offset against note</h3>
+  <div id="g-offset" class="gbox"></div>
+  <h3>Each reed against the note</h3>
+  <div id="g-dev" class="gbox"></div>
+  <div class="btns"><button id="r-print">Print</button></div>
+</section>
+
+<section id="pane-tune" class="pane" hidden>
+  <label>Note <select id="t-note"></select></label>
+  <div id="t-card" class="card"></div>
+  <div class="btns"><button id="t-saveboth">Save as both rows</button><button id="t-saverow">Save as one row (pass 2 row)</button></div>
+  <p class="muted small">Work in small steps: take a little off, let the reed settle, re-measure with the covers on. Check the pair with both reeds sounding before you finish, since the two reeds of a note can pull each other slightly.</p>
+</section>
+
+<section id="pane-help" class="pane help" hidden>
+<h2>Tremolo Tuner</h2>
+<p>This page listens to a tremolo harmonica through the microphone and measures each reed's
+frequency and the <b>beat</b> between the two reeds of every note: the pulse that makes a
+tremolo a tremolo. It compares them with a target you choose, draws the beat across the
+harp, and says which reed to raise or lower and by how much. It works offline once saved.</p>
+<p class="warn"><b>Experimental.</b> This tuner was made to give a feel for how wet or dry a
+tremolo harmonica is tuned. It has not yet been used to tune a harmonica, and has been tested
+only with simulated harmonicas. Check its readings against a good tuner before you change a
+reed.</p>
+
+<h3>How a tremolo is tuned</h3>
+<p>Every note has two reeds, one in the top row and one in the bottom. One row, the
+<b>foundation</b>, is at concert pitch; the other, the <b>tremolo row</b>, is tuned a few
+cents away, usually sharp. The two beat against each other: a wider gap gives a faster,
+“wetter” beat. European harps usually have the foundation on the top reed plate and Asian
+ones on the bottom, but not always, so the page can work it out. Pat Missin tunes the
+foundation row first, then the tremolo row, then checks the pair together, because “the
+pitch of a reed tends to be slightly influenced by the pitch of the reed that is paired
+with it”.</p>
+
+<h3>Step by step</h3>
+<ol>
+<li><b>Quick check.</b> Choose the layout, key and octave, start the microphone and play single
+holes, low and high. Each note lights its hole on the picture. If the notes land in the wrong
+place, the page suggests the key or octave that fits and can set it for you.</li>
+<li><b>Setup.</b> Check the A4 your harp is meant to be at (see “Which A4?” below). Leave
+“Foundation row” on <i>work it out</i> unless you know.</li>
+<li><b>Start the microphone</b> (top right). Use a quiet room and the built-in or a wired
+microphone; Bluetooth headsets process the sound and spoil the measurement. If the page
+warns that automatic gain control or noise suppression is on, change the browser or
+microphone settings.</li>
+<li><b>Pass 1, both rows.</b> Play each note as the page asks, normally, at a steady
+moderate strength, the same for every note. It captures after 2.5–3 s of steady sound,
+then waits for you to stop before the next note. This gives the beat and both reeds.</li>
+<li><b>Pass 2, one row alone.</b> Cover one row with a strip of tape (or your lip) for the
+whole pass and play each note again. This tells which reed belongs to which row, and
+measures that row's pitch cleanly. If the page says the other row is leaking, cover it
+better.</li>
+<li><b>Results.</b> The table and graphs show every reed and beat against the target.
+Pass 3 repeats only the notes that need another look.</li>
+<li><b>Tune.</b> Click a note (in the table or the picture) and watch the live readout as
+you work on a reed.</li>
+</ol>
+<p><b>From a recording.</b> Instead of playing live, you can record a pass (a phone voice
+memo is fine) and load it under “Measure from a recording” on the Map tab: play the notes in
+the same order, about 3 seconds each (2 for pass 2), with a breath between them. The page
+splits the recording at the breaths, matches each piece to the next expected note, skips
+notes you left out and ignores stray sounds. Recordings are also the best way to compare a
+harp before and after tuning.</p>
+
+<h3>Hearing the targets</h3>
+<p>Click any hole on the picture to hear it. Choose what a click plays in the bar under the
+picture: the note itself (the foundation reed's target), or both reeds at the target beat of the
+chosen wetness scheme, so you can hear how wet that is. The ▶ button on each row of the
+Results table plays the target pair too. The tones follow the Setup: layout, key, octave, tremolo
+row and wetness. Once the harp has been measured, with relative advice they use the harp's own
+A4, so you compare like with like. The microphone ignores the page's own tones. Stop silences
+them.</p>
+
+<h3>Which A4?</h3>
+<p>The page starts at <b>A4 = 443 Hz</b>. Harmonicas are usually tuned a little above the
+concert pitch of 440 Hz, because a reed goes flat when it is blown harder. Reported figures:</p>
+<ul>
+<li>Asian tremolos: “Typical of Asian tremolos, they are in equal temperament around A=443Hz”
+(Pat Missin, review of the Golden Cup tremolos).</li>
+<li>Seydel: 443 Hz, as printed on Seydel chromatics' specifications at retailers.</li>
+<li>Hohner diatonics: 442 Hz “at moderate volume so that they should not drop below A-440 at
+full volume” (JT30 dealer FAQ); some models are reported at 443.</li>
+<li>Some go higher: Pat Missin found a DaBell diatonic (the Contender) tuned “rooted at
+445Hz”, and some players tune their own harps as high as 446.</li>
+</ul>
+<p>You don't have to get this right before you start. With relative advice (the default) the
+page works out the A4 your harp is really at and judges the reeds against that. The A4 setting
+matters for the absolute advice, for the note names and cents in the Quick check, and for the
+reference tones before a harp has been measured.</p>
+
+<h3>How wet?</h3>
+<p>Pat Missin's “serving suggestions” (offset in cents and beats per second):</p>
+<table><tr><th></th><th>C4</th><th>C5</th><th>C6</th><th>C7</th></tr>
+<tr><td>Almost dry</td><td>5 c, 0.75 Hz</td><td>4 c, 1.25 Hz</td><td>3.25 c, 2 Hz</td><td>2.5 c, 3 Hz</td></tr>
+<tr><td>Slightly wet</td><td>10 c, 1.5 Hz</td><td>8 c, 2.5 Hz</td><td>6.5 c, 4 Hz</td><td>5 c, 6 Hz</td></tr>
+<tr><td>Moderately wet</td><td>15 c, 2.25 Hz</td><td>12 c, 3.75 Hz</td><td>9.75 c, 6 Hz</td><td>7.5 c, 9 Hz</td></tr>
+<tr><td>Wet</td><td>20 c, 3 Hz</td><td>16 c, 5 Hz</td><td>13 c, 8 Hz</td><td>10 c, 12 Hz</td></tr>
+<tr><td>Very wet</td><td>25 c, 3.75 Hz</td><td>20 c, 6 Hz</td><td>16 c, 10 Hz</td><td>12.5 c, 15 Hz</td></tr>
+<tr><td>Extremely wet</td><td>30 c, 4.5 Hz</td><td>24 c, 7.5 Hz</td><td>19 c, 12 Hz</td><td>15 c, 18 Hz</td></tr></table>
+<p>The beat usually quickens going up the harp. A constant beat everywhere would need a very
+wide gap at the bottom (Missin: over 50 cents for 8 Hz at middle C), which sounds out of
+tune.</p>
+<p><b>Target schemes:</b> <i>Match this harp</i> (the default) fits a smooth curve to your own
+harp's beats and flags the reeds that stray from it, which is what most repairs need.
+<i>Missin's levels</i> follow the table above. <i>Fixed cents</i> doubles the beat each octave;
+<i>fixed beat</i> keeps it constant. <i>Power law</i> sits between (p = 0 fixed beat, 1 fixed
+cents; Missin's levels are about 0.68). <i>Two ends</i> is Rick Epping's recipe: set the beat
+you want at the lowest and highest note and spread the cents evenly between. The
+<i>accordion rule</i> keeps about two-thirds of the cents each octave up. The <i>Hohner Echo
+rule</i> starts at 22⅓ cents at C4 and narrows by ⅓ cent each semitone.</p>
+
+<h3>Reading the results</h3>
+<ul>
+<li><b>The harp's own reference.</b> The page works out the A4 your harp's foundation row is
+actually at. With <i>relative</i> advice (the default) a foundation reed is only flagged if
+it is off against that reference, and each tremolo reed is set against the foundation reed
+beside it, so the beat is right even on a harp tuned a little high or low.</li>
+<li><b>When a foundation reed is off,</b> fix it first, re-measure, then set the tremolo
+reed: the page gives the tremolo target from where the foundation should be.</li>
+<li><b>Drift</b> is how far the pitch moved during the note. Reeds go flat when blown harder;
+a few cents of drift means the measurement is only as good as your steadiness. Keep the
+strength the same from note to note.</li>
+<li><b>“One reed silent or very weak”</b> usually means a blocked or badly gapped reed, not a
+tuning problem.</li>
+<li>On Richter-tuned harps the thirds are sometimes tuned about 14 cents flat for sweet
+chords; if so, the page notices and does not flag them.</li>
+</ul>
+
+<h3>Working on a reed</h3>
+<p>To <b>raise</b> a reed, remove a little metal near its tip; to <b>lower</b> it, near its base.
+Filing cannot be undone: take a little at a time, let the reed settle, and re-measure with
+the covers on, since covers shift the pitch a cent or two. A blob of Blu-Tack on a reed
+lowers it reversibly, a safe way to try a change first. Check the pair with both reeds
+sounding before you finish.</p>
+
+<h3>How it measures</h3>
+<p>Each capture is analysed harmonic by harmonic: the sound is shifted down around each
+harmonic, filtered, and fitted with one or two pure tones. Two reeds a few hertz apart show
+up as two tones, further apart at each higher harmonic, so even a slow beat can be split.
+The result is cross-checked against the swell of the sound. On steady synthetic reeds this
+reads single reeds to within 0.3 cent and beats to within a few hundredths of a hertz; on a
+real harp the limit is how steadily the reed is blown.</p>
+
+<h3>Versions</h3>
+<ul class="small">
+<li><b>1.2</b> (January 1, 2027): Quick check tab, a reference tone when you click a hole,
+A4 now starts at 443 Hz with presets, and the experimental notice.</li>
+<li><b>1.1</b> (January 1, 2027): measure from a recording.</li>
+<li><b>1.0</b> (January 1, 2027): first version.</li>
+</ul>
+
+<h3>Sources</h3>
+<ul class="small">
+<li>Pat Missin, <a href="https://www.patmissin.com/tunings/tun10.html">Tuning the double reed harmonicas</a> and <a href="https://www.patmissin.com/ffaq/q15.html">How is my double reed harmonica tuned?</a></li>
+<li>Steve Shaw on tuning the foundation and tremolo reeds, <a href="https://harp-l.org/pipermail/harp-l/2018-January/003613.html">Harp-L, 2018</a></li>
+<li>Rick Epping, <a href="https://celticguitarmusic.com/irishharm.htm">The Harmonica in Irish Music</a></li>
+<li>Steve Baker (Hohner), <a href="https://my.hohner.de/t/tremolo-harmonica-tuning-delta/4736">Tremolo harmonica tuning delta</a></li>
+<li>Pat Missin, <a href="https://www.patmissin.com/reviews/goldencup.html">Golden Cup Tremolo Harmonicas</a> (A = 443 for Asian tremolos)</li>
+<li>JT30, <a href="https://www.jt30.com/frequently-asked-questions/care-and-feeding/how-can-i-tune-my-harmonica">How can I tune my harmonica?</a> (Hohner at A = 442)</li>
+<li>Accordion tuners measure musette reeds the same way (Dirk's Accordion and Harmonica Tuner, SmeggTuner).</li>
+</ul>
+
+</section>
+</main>
+<script>// ---------------------------------------------------------------- pitch
+// McLeod Pitch Method (normalised square difference function, first key
+// maximum above k * the highest), plus an FFT for the spectrum checks.
+const Pitch = (() => {
+  let nsdf = new Float32Array(4096);
+  function detect(buf, sr, fMin, fMax, k) {
+    const n = buf.length;
+    const maxLag = Math.min(n >> 1, Math.ceil(sr / fMin));
+    const minLag = Math.max(2, Math.floor(sr / fMax));
+    if (nsdf.length < maxLag + 3) nsdf = new Float32Array(maxLag + 3);
+    let mean = 0;
+    for (let i = 0; i < n; i++) mean += buf[i];
+    mean /= n;
+    for (let t = 0; t <= maxLag + 1; t++) {
+      let r = 0, m = 0;
+      for (let i = 0, j = t; j < n; i++, j++) {
+        const a = buf[i] - mean, b = buf[j] - mean;
+        r += a * b;
+        m += a * a + b * b;
+      }
+      nsdf[t] = m > 0 ? 2 * r / m : 0;
+    }
+    const peaks = [];
+    let t = 1;
+    while (t <= maxLag && nsdf[t] > 0) t++;
+    while (t <= maxLag) {
+      while (t <= maxLag && nsdf[t] <= 0) t++;
+      let best = -1, bi = -1;
+      while (t <= maxLag && nsdf[t] > 0) {
+        if (nsdf[t] > best) { best = nsdf[t]; bi = t; }
+        t++;
+      }
+      if (bi > 0 && bi < maxLag) peaks.push(bi);
+    }
+    if (!peaks.length) return null;
+    let top = 0;
+    for (const p of peaks) top = Math.max(top, nsdf[p]);
+    let pick = -1;
+    for (const p of peaks) {
+      if (p >= minLag && nsdf[p] >= k * top) { pick = p; break; }
+    }
+    if (pick < 0) return null;
+    let lag = interp(pick);
+    // short periods: measure m periods at once for a finer estimate
+    if (lag < 48) {
+      const m = Math.min(4, Math.floor((maxLag - 2) / lag));
+      if (m >= 2) {
+        const c = Math.round(m * lag);
+        let bi = c;
+        for (let j = c - 3; j <= c + 3; j++) {
+          if (j > 0 && j < maxLag && nsdf[j] > nsdf[bi]) bi = j;
+        }
+        if (nsdf[bi] >= 0.8 * top) lag = interp(bi) / m;
+      }
+    }
+    return { f: sr / lag, clarity: nsdf[pick], lag, top, maxLag };
+  }
+  function interp(p) {
+    const a = nsdf[p - 1], b = nsdf[p], c = nsdf[p + 1];
+    const den = a - 2 * b + c;
+    const s = den !== 0 ? 0.5 * (a - c) / den : 0;
+    return p + Math.max(-0.5, Math.min(0.5, s));
+  }
+  // NSDF value near a (fractional) lag from the last detect() call
+  function at(lag) {
+    const i = Math.floor(lag);
+    if (i < 1 || i + 2 >= nsdf.length) return 0;
+    let v = -1;
+    for (let j = i - 1; j <= i + 2; j++) v = Math.max(v, nsdf[j]);
+    return v;
+  }
+
+  // ----- FFT magnitude in dB (Hann window); returns a shared array
+  const plans = {};
+  function plan(n) {
+    if (plans[n]) return plans[n];
+    const lv = Math.round(Math.log2(n));
+    const rev = new Uint32Array(n);
+    for (let i = 0; i < n; i++) {
+      let r = 0;
+      for (let b = 0; b < lv; b++) r |= ((i >> b) & 1) << (lv - 1 - b);
+      rev[i] = r;
+    }
+    const cs = new Float64Array(n / 2), sn = new Float64Array(n / 2);
+    for (let i = 0; i < n / 2; i++) {
+      cs[i] = Math.cos(2 * Math.PI * i / n);
+      sn[i] = -Math.sin(2 * Math.PI * i / n);
+    }
+    const win = new Float64Array(n);
+    for (let i = 0; i < n; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (n - 1));
+    return (plans[n] = { rev, cs, sn, win, re: new Float64Array(n),
+                         im: new Float64Array(n), db: new Float32Array(n / 2) });
+  }
+  function magDb(buf, start, n) {
+    const { rev, cs, sn, win, re, im, db } = plan(n);
+    for (let i = 0; i < n; i++) {
+      const j = rev[i];
+      re[j] = buf[start + i] * win[i];
+      im[j] = 0;
+    }
+    for (let size = 2; size <= n; size <<= 1) {
+      const half = size >> 1, step = n / size;
+      for (let i = 0; i < n; i += size) {
+        for (let j = 0, k = 0; j < half; j++, k += step) {
+          const a = i + j, b = a + half;
+          const tr = re[b] * cs[k] - im[b] * sn[k];
+          const ti = re[b] * sn[k] + im[b] * cs[k];
+          re[b] = re[a] - tr; im[b] = im[a] - ti;
+          re[a] += tr; im[a] += ti;
+        }
+      }
+    }
+    const norm = 4 / n;
+    for (let i = 0; i < n / 2; i++) {
+      db[i] = 20 * Math.log10(Math.hypot(re[i], im[i]) * norm + 1e-9);
+    }
+    return db;
+  }
+  function rms(buf, start, end) {
+    let s = 0;
+    for (let i = start; i < end; i++) s += buf[i] * buf[i];
+    return Math.sqrt(s / Math.max(1, end - start));
+  }
+  return { detect, at, magDb, rms };
+})();
+
+'use strict';
+// ------------------------------------------------------------------ DSP
+// Precise reed frequencies and beat rate for a tremolo harmonica note.
+// For each harmonic k: demodulate at k*f0, low-pass, decimate to ~400 Hz,
+// then fit one and two complex sinusoids by least squares (variable
+// projection). Two reeds a few Hz apart appear as two components k*delta
+// apart at harmonic k; |z_k|^2 beats at exactly k*delta (cross-check).
+const DSP = (function () {
+  function fft(re, im) {
+    const n = re.length;
+    for (let i = 1, j = 0; i < n; i++) {
+      let bit = n >> 1;
+      for (; j & bit; bit >>= 1) j ^= bit;
+      j ^= bit;
+      if (i < j) {
+        let t = re[i]; re[i] = re[j]; re[j] = t;
+        t = im[i]; im[i] = im[j]; im[j] = t;
+      }
+    }
+    for (let len = 2; len <= n; len <<= 1) {
+      const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang), h = len >> 1;
+      for (let i = 0; i < n; i += len) {
+        let cr = 1, ci = 0;
+        for (let j = 0; j < h; j++) {
+          const a = i + j, b = a + h;
+          const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;
+          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+          const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;
+        }
+      }
+    }
+  }
+
+  const lpCache = {};
+  function lowpass(rate, cut, len) {
+    const key = rate.toFixed(3) + ":" + cut.toFixed(2) + ":" + len;
+    if (lpCache[key]) return lpCache[key];
+    const h = new Float64Array(len), M = len - 1, x = 2 * cut / rate;
+    let sum = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i - M / 2;
+      const sinc = t === 0 ? x : Math.sin(Math.PI * x * t) / (Math.PI * t);
+      const w = 0.42 - 0.5 * Math.cos(2 * Math.PI * i / M) + 0.08 * Math.cos(4 * Math.PI * i / M);
+      h[i] = sinc * w; sum += h[i];
+    }
+    for (let i = 0; i < len; i++) h[i] /= sum;
+    return (lpCache[key] = h);
+  }
+
+  // complex baseband of x[a..b) around fc, low-passed at cut, ~400 Hz rate
+  // slope (Hz/s) and curv (Hz/s^2): the carrier follows fc + slope*u + curv*u^2,
+  // u = time from the window's centre
+  function baseband(x, a, b, sr, fc, cut, slope, curv) {
+    const D1 = Math.max(1, Math.round(sr / 2400)), r1 = sr / D1;
+    const n = b - a;
+    let pr = new Float64Array(n), pi = new Float64Array(n);
+    if (!slope && !curv) {
+      const w = 2 * Math.PI * fc / sr, cw = Math.cos(w), sw = Math.sin(w);
+      let c = 1, s = 0;
+      for (let k = 0; k < n; k++) {
+        const v = x[a + k];
+        pr[k] = v * c; pi[k] = -v * s;
+        const nc = c * cw - s * sw; s = s * cw + c * sw; c = nc;
+        if ((k & 1023) === 1023) { const mg = Math.hypot(c, s); c /= mg; s /= mg; }
+      }
+    } else {
+      const tc = n / 2 / sr, sl = slope || 0, cv = curv || 0;
+      for (let k = 0; k < n; k++) {
+        const t = k / sr, u = t - tc;
+        const ph = 2 * Math.PI * (fc * t + 0.5 * sl * u * u + cv * u * u * u / 3);
+        const v = x[a + k];
+        pr[k] = v * Math.cos(ph); pi[k] = -v * Math.sin(ph);
+      }
+    }
+    let tr = new Float64Array(n), ti = new Float64Array(n);
+    for (let pass = 0; pass < 3; pass++) {
+      let ar = 0, ai = 0;
+      for (let k = 0; k < n; k++) {
+        ar += pr[k]; ai += pi[k];
+        if (k >= D1) { ar -= pr[k - D1]; ai -= pi[k - D1]; }
+        tr[k] = ar / D1; ti[k] = ai / D1;
+      }
+      let t = pr; pr = tr; tr = t; t = pi; pi = ti; ti = t;
+    }
+    const m1 = Math.floor(n / D1) - 3;
+    const ar = new Float64Array(m1), ai = new Float64Array(m1);
+    for (let j = 0; j < m1; j++) { ar[j] = pr[(j + 3) * D1 - 1]; ai[j] = pi[(j + 3) * D1 - 1]; }
+    const D2 = 6, len = 241, h = lowpass(r1, cut, len);
+    const m2 = Math.max(0, Math.floor((m1 - len) / D2));
+    const re = new Float64Array(m2), im = new Float64Array(m2);
+    for (let j = 0; j < m2; j++) {
+      let yr = 0, yi = 0;
+      const o = j * D2;
+      for (let q = 0; q < len; q++) { yr += h[q] * ar[o + q]; yi += h[q] * ai[o + q]; }
+      re[j] = yr; im[j] = yi;
+    }
+    return { re: re, im: im, rate: r1 / D2 };
+  }
+
+  // zero-padded Hann spectrum of a complex baseband: peaks within +-span Hz
+  function bbPeaks(z, span, pad) {
+    const m = z.re.length;
+    let N = 1;
+    while (N < m * (pad || 16)) N <<= 1;
+    const re = new Float64Array(N), im = new Float64Array(N);
+    for (let i = 0; i < m; i++) {
+      const wv = 0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / m);
+      re[i] = z.re[i] * wv; im[i] = z.im[i] * wv;
+    }
+    fft(re, im);
+    const df = z.rate / N, lim = Math.min(N / 2 - 2, Math.floor(span / df));
+    const mag = function (k) { const i = (k + N) % N; return 20 * Math.log10(Math.hypot(re[i], im[i]) + 1e-15); };
+    const out = [];
+    let pa = mag(-lim - 1), pb = mag(-lim);
+    for (let k = -lim; k <= lim; k++) {
+      const pc = mag(k + 1);
+      if (pb > pa && pb >= pc) {
+        const den = pa - 2 * pb + pc, d = den !== 0 ? 0.5 * (pa - pc) / den : 0;
+        out.push({ f: (k + d) * df, db: pb - 0.25 * (pa - pc) * d });
+      }
+      pa = pb; pb = pc;
+    }
+    out.sort(function (p, q) { return q.db - p.db; });
+    return out;
+  }
+
+  // least-squares fit of n complex sinusoids (frequencies f[] in Hz) to z:
+  // amplitudes by linear LS, cost = residual energy
+  function lsAmps(z, rate, f) {
+    const m = z.re.length, n = f.length, zr = z.re, zi = z.im;
+    if (n === 1) {
+      const w = 2 * Math.PI * f[0] / rate, cw = Math.cos(w), sw = Math.sin(w);
+      let br = 0, bi = 0, c = 1, s = 0;
+      for (let t = 0; t < m; t++) {
+        br += zr[t] * c + zi[t] * s; bi += zi[t] * c - zr[t] * s;
+        const nc = c * cw - s * sw; s = s * cw + c * sw; c = nc;
+      }
+      br /= m; bi /= m;
+      return { a: [[br, bi]], cost: energy(z) - m * (br * br + bi * bi) };
+    }
+    // two: G = [[m, g],[conj g, m]], g = sum e^{i(w2-w1)t}; b_k = sum e^{-i wk t} z
+    const w1 = 2 * Math.PI * f[0] / rate, w2 = 2 * Math.PI * f[1] / rate;
+    const cw1 = Math.cos(w1), sw1 = Math.sin(w1), cw2 = Math.cos(w2), sw2 = Math.sin(w2);
+    let b1r = 0, b1i = 0, b2r = 0, b2i = 0, c1 = 1, s1 = 0, c2 = 1, s2 = 0;
+    for (let t = 0; t < m; t++) {
+      b1r += zr[t] * c1 + zi[t] * s1; b1i += zi[t] * c1 - zr[t] * s1;
+      b2r += zr[t] * c2 + zi[t] * s2; b2i += zi[t] * c2 - zr[t] * s2;
+      let nc = c1 * cw1 - s1 * sw1; s1 = s1 * cw1 + c1 * sw1; c1 = nc;
+      nc = c2 * cw2 - s2 * sw2; s2 = s2 * cw2 + c2 * sw2; c2 = nc;
+    }
+    // g = sum of e^{i (w2-w1) t}: a geometric series
+    const dw = w2 - w1;
+    let gr, gi;
+    if (Math.abs(dw) < 1e-12) { gr = m; gi = 0; }
+    else {
+      // sum_{t<m} e^{i dw t} = e^{i dw (m-1)/2} sin(m dw/2)/sin(dw/2)
+      const ratio = Math.sin(m * dw / 2) / Math.sin(dw / 2), ph = dw * (m - 1) / 2;
+      gr = ratio * Math.cos(ph); gi = ratio * Math.sin(ph);
+    }
+    const det = m * m - (gr * gr + gi * gi);
+    if (det <= 1e-9 * m * m) return { a: [[b1r / m, b1i / m], [0, 0]], cost: Infinity };
+    const a1r = (m * b1r - (gr * b2r - gi * b2i)) / det, a1i = (m * b1i - (gr * b2i + gi * b2r)) / det;
+    const a2r = (m * b2r - (gr * b1r + gi * b1i)) / det, a2i = (m * b2i - (gr * b1i - gi * b1r)) / det;
+    const proj = (a1r * b1r + a1i * b1i) + (a2r * b2r + a2i * b2i);
+    return { a: [[a1r, a1i], [a2r, a2i]], cost: energy(z) - proj };
+  }
+  function energy(z) {
+    if (z.E !== undefined) return z.E;
+    let e = 0;
+    for (let t = 0; t < z.re.length; t++) e += z.re[t] * z.re[t] + z.im[t] * z.im[t];
+    z.E = e;
+    return e;
+  }
+
+  // refine frequencies by coordinate search with parabolic steps
+  function fit(z, f0s, step) {
+    let f = f0s.slice(), best = lsAmps(z, z.rate, f);
+    let st = step;
+    for (let it = 0; it < 24 && st > step * 1e-4; it++) {
+      let moved = false;
+      for (let i = 0; i < f.length; i++) {
+        const fm = f.slice(), fp = f.slice();
+        fm[i] -= st; fp[i] += st;
+        const cm = lsAmps(z, z.rate, fm).cost, cp = lsAmps(z, z.rate, fp).cost, c0 = best.cost;
+        const den = cm - 2 * c0 + cp;
+        let d = 0;
+        if (den > 0) d = 0.5 * (cm - cp) / den;
+        else d = cm < cp ? -1 : 1;
+        d = Math.max(-1, Math.min(1, d));
+        const ft = f.slice();
+        ft[i] += d * st;
+        const rt = lsAmps(z, z.rate, ft);
+        if (rt.cost < best.cost) { f = ft; best = rt; moved = true; }
+        else if (cm < best.cost || cp < best.cost) {
+          if (cm < cp) { f = fm; best = lsAmps(z, z.rate, f); } else { f = fp; best = lsAmps(z, z.rate, f); }
+          moved = true;
+        }
+      }
+      if (!moved) st *= 0.5;
+    }
+    return { f: f, a: best.a, cost: best.cost };
+  }
+
+  function amp(c) { return Math.hypot(c[0], c[1]); }
+
+  // analyse one harmonic's baseband: one- and two-component fits
+  function fitHarmonic(z, span) {
+    const T = z.re.length / z.rate, cell = 1 / T;
+    const pk = bbPeaks(z, span, 16);
+    if (!pk.length) return null;
+    const one = fit(z, [pk[0].f], cell / 4);
+    const e = energy(z);
+    // second start: the strongest peak of the residual after the one-tone fit
+    let f2 = null;
+    {
+      const m = z.re.length, rr = new Float64Array(m), ri = new Float64Array(m);
+      const w = 2 * Math.PI * one.f[0] / z.rate, ar = one.a[0][0], ai = one.a[0][1];
+      for (let t = 0; t < m; t++) {
+        const c = Math.cos(w * t), s = Math.sin(w * t);
+        rr[t] = z.re[t] - (ar * c - ai * s); ri[t] = z.im[t] - (ar * s + ai * c);
+      }
+      const pr = bbPeaks({ re: rr, im: ri, rate: z.rate }, span, 16);
+      for (let i = 0; i < pr.length; i++) {
+        if (Math.abs(pr[i].f - one.f[0]) > 0.5 * cell) { f2 = pr[i].f; break; }
+      }
+    }
+    let two = null;
+    if (f2 === null) {                       // unresolved: try both sides
+      let bestTwo = null;
+      for (const sgn of [-1, 1]) {
+        const t = fit(z, [one.f[0] - sgn * 0.3 * cell, one.f[0] + sgn * 0.7 * cell], cell / 4);
+        if (!bestTwo || t.cost < bestTwo.cost) bestTwo = t;
+      }
+      two = bestTwo;
+    } else {
+      two = fit(z, [one.f[0], f2], cell / 4);
+    }
+    return { one: one, two: two, energy: e, T: T, cell: cell };
+  }
+
+  // beat from |z|^2: a sinusoid at k*delta. Slow swells are removed by a
+  // quadratic fit first; depth = sinusoid amplitude / mean (= 2r/(1+r^2)),
+  // frac = share of the detrended variance the sinusoid explains.
+  function envBeat(z, lo, hi) {
+    const m = z.re.length, e = new Float64Array(m);
+    let mean = 0;
+    for (let i = 0; i < m; i++) { e[i] = z.re[i] * z.re[i] + z.im[i] * z.im[i]; mean += e[i]; }
+    mean /= m;
+    if (!(mean > 0) || hi <= lo) return null;
+    // quadratic detrend (orthogonal basis on u in [-1, 1])
+    let s0 = 0, s1 = 0, s2 = 0, q1 = 0, q2 = 0;
+    for (let i = 0; i < m; i++) {
+      const u = 2 * i / (m - 1) - 1, p2 = 1.5 * u * u - 0.5;
+      s0 += e[i]; s1 += e[i] * u; s2 += e[i] * p2; q1 += u * u; q2 += p2 * p2;
+    }
+    const c0 = s0 / m, c1 = s1 / q1, c2 = s2 / q2;
+    let v = 0;
+    for (let i = 0; i < m; i++) {
+      const u = 2 * i / (m - 1) - 1;
+      e[i] -= c0 + c1 * u + c2 * (1.5 * u * u - 0.5);
+      v += e[i] * e[i];
+    }
+    v /= m;
+    if (!(v > 0)) return null;
+    const zz = { re: e, im: new Float64Array(m), rate: z.rate };
+    const pk = bbPeaks(zz, hi, 16).filter(function (p) { return p.f >= lo && p.f <= hi; });
+    if (!pk.length) return null;
+    const ref = fit(zz, [pk[0].f], 0.25 / (m / z.rate));
+    const A = 2 * Math.hypot(ref.a[0][0], ref.a[0][1]);     // real sinusoid amplitude
+    return { f: Math.abs(ref.f[0]), depth: A / c0, frac: (A * A / 2) / v };
+  }
+  function bbSlice(z, i0, i1) { return { re: z.re.subarray(i0, i1), im: z.im.subarray(i0, i1), rate: z.rate }; }
+  function ampAt(z, f) { const r = lsAmps(z, z.rate, [f]); return Math.hypot(r.a[0][0], r.a[0][1]); }
+  // modulation of |z|^2 after removing slow swells: sqrt(2 var)/mean
+  function modDepth(z) {
+    const m = z.re.length, e = new Float64Array(m);
+    let mean = 0;
+    for (let i = 0; i < m; i++) { e[i] = z.re[i] * z.re[i] + z.im[i] * z.im[i]; mean += e[i]; }
+    mean /= m;
+    if (!(mean > 0)) return 0;
+    let s0 = 0, s1 = 0, s2 = 0, q1 = 0, q2 = 0;
+    for (let i = 0; i < m; i++) {
+      const u = 2 * i / (m - 1) - 1, p2 = 1.5 * u * u - 0.5;
+      s0 += e[i]; s1 += e[i] * u; s2 += e[i] * p2; q1 += u * u; q2 += p2 * p2;
+    }
+    let v = 0;
+    for (let i = 0; i < m; i++) {
+      const u = 2 * i / (m - 1) - 1, d = e[i] - (s0 / m + s1 / q1 * u + s2 / q2 * (1.5 * u * u - 0.5));
+      v += d * d;
+    }
+    return Math.sqrt(2 * v / m) / mean;
+  }
+  function depthToDb(d) {
+    if (!(d > 0)) return -99;
+    d = Math.min(d, 0.9999);
+    return 20 * Math.log10((1 - Math.sqrt(1 - d * d)) / d);
+  }
+
+  function median(a) {
+    const b = a.slice().sort(function (p, q) { return p - q; });
+    return b.length ? (b.length % 2 ? b[b.length >> 1] : 0.5 * (b[b.length / 2 - 1] + b[b.length / 2])) : NaN;
+  }
+  function wmedian(v, w) {
+    const idx = v.map(function (_, i) { return i; }).sort(function (p, q) { return v[p] - v[q]; });
+    const tot = w.reduce(function (p, q) { return p + q; }, 0);
+    let acc = 0;
+    for (const i of idx) { acc += w[i]; if (acc >= tot / 2) return v[i]; }
+    return NaN;
+  }
+  function rmsDb(x, a, b) {
+    let s = 0;
+    for (let i = a; i < b; i++) s += x[i] * x[i];
+    return 10 * Math.log10(s / Math.max(1, b - a) + 1e-20);
+  }
+
+  // least-squares polynomial fit y = c0 + c1 u + c2 u^2 (deg 1 or 2)
+  function polyfit(us, ys, deg) {
+    const n = deg + 1, A = [], bb = [];
+    for (let r = 0; r < n; r++) { A.push(new Array(n).fill(0)); bb.push(0); }
+    for (let i = 0; i < us.length; i++) {
+      const p = [1, us[i], us[i] * us[i]];
+      for (let r = 0; r < n; r++) { bb[r] += p[r] * ys[i]; for (let c = 0; c < n; c++) A[r][c] += p[r] * p[c]; }
+    }
+    for (let c = 0; c < n; c++) {                 // Gaussian elimination
+      let piv = c;
+      for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+      let t = A[c]; A[c] = A[piv]; A[piv] = t; t = bb[c]; bb[c] = bb[piv]; bb[piv] = t;
+      if (Math.abs(A[c][c]) < 1e-15) return null;
+      for (let r = c + 1; r < n; r++) {
+        const f = A[r][c] / A[c][c];
+        for (let q = c; q < n; q++) A[r][q] -= f * A[c][q];
+        bb[r] -= f * bb[c];
+      }
+    }
+    const x = new Array(n).fill(0);
+    for (let r = n - 1; r >= 0; r--) {
+      let sum = bb[r];
+      for (let q = r + 1; q < n; q++) sum -= A[r][q] * x[q];
+      x[r] = sum / A[r][r];
+    }
+    return x;
+  }
+
+  // Analyse x[a..b): f0 = rough frequency of the note.
+  // Returns {single:{f}, pair:{lo, hi, delta, r, louder, envOnly}|null, env,
+  //          leakDb, drift (cents, start to end), driftRange, levelDb, harmonics}
+  function analyse(x, a, b, sr, f0, opts) {
+    opts = opts || {};
+    const dmax = opts.deltaMax || 22;
+    const K = opts.K || 6;
+    if (!opts.inner) {
+      for (const kk of [1, 1, 2]) {                  // re-centre, then step up a harmonic
+        const p = analyse(x, a, b, sr, f0, { deltaMax: dmax, K: kk, inner: true });
+        if (p) f0 = p.centre;
+      }
+      const T = (b - a) / sr;
+      // pitch track from six overlapping sub-windows; candidates: steady,
+      // linear and quadratic carriers. A slow beat can mimic drift, so each
+      // is tried and the best-fitting kept (simpler wins unless 10 % better).
+      const cands = [{ sl: 0, cv: 0, kind: "steady" }];
+      let track = null;
+      if (!opts.noDrift && T >= 1.0) {
+        const w = Math.min(0.5, T / 2), nW = 6, hop = (T - w) / (nW - 1), us = [], cs = [];
+        for (let q = 0; q < nW; q++) {
+          const s0 = a + Math.round(q * hop * sr), s1 = s0 + Math.round(w * sr);
+          const h = analyse(x, s0, s1, sr, f0, { deltaMax: dmax, K: 2, inner: true });
+          if (h) { us.push(q * hop + w / 2 - T / 2); cs.push(h.single.f); }
+        }
+        if (us.length >= 5) {
+          const l = polyfit(us, cs, 1), qd = polyfit(us, cs, 2);
+          track = { us: us, cs: cs, l: l, q: qd };
+          if (l) cands.push({ sl: l[1], cv: 0, kind: "linear" });
+          if (qd) cands.push({ sl: qd[1], cv: qd[2], kind: "curved" });
+        }
+      }
+      let best = null;
+      for (const c of cands) {
+        const rng = Math.abs(c.sl) * T + Math.abs(c.cv) * T * T / 4;      // Hz the carrier moves
+        if (c.kind !== "steady" && 1200 * Math.log2((f0 + rng) / f0) < 0.3) continue;
+        const r = analyse(x, a, b, sr, f0, { deltaMax: dmax, K: K, inner: true, slope: c.sl, curv: c.cv });
+        if (!r) continue;
+        r.carrier = c.kind;
+        if (!best || r.resid < best.resid * 0.9) best = r;
+      }
+      if (!best) return null;
+      const r = best;
+      // report the mean pitch over the window, not the pitch at its centre
+      // (mean of curv*u^2 over the window = curv*T^2/12)
+      if (r.curv) {
+        const add = r.curv * T * T / 12;
+        r.single.f += add; r.centre += add;
+        if (r.pair && !r.pair.envOnly) { r.pair.lo += add; r.pair.hi += add; }
+      }
+      // drift over the window from the chosen carrier (null when the steady
+      // model won but the sub-windows wandered: probably a slow beat)
+      const cf = function (u) { return f0 + r.slope * u + r.curv * u * u; };
+      if (r.carrier !== "steady") {
+        const n = 21; let mn = Infinity, mx = -Infinity;
+        for (let q = 0; q < n; q++) { const v = cf(-T / 2 + T * q / (n - 1)); mn = Math.min(mn, v); mx = Math.max(mx, v); }
+        r.drift = 1200 * Math.log2(cf(T / 2) / cf(-T / 2));
+        r.driftRange = 1200 * Math.log2(mx / mn);
+      } else if (track) {
+        const rg = 1200 * Math.log2(Math.max.apply(null, track.cs) / Math.min.apply(null, track.cs));
+        r.drift = rg < 1.5 ? 1200 * Math.log2(track.cs[track.cs.length - 1] / track.cs[0]) : null;
+        r.driftRange = rg < 1.5 ? rg : null;
+      } else { r.drift = null; r.driftRange = null; }
+      return r;
+    }
+    const slope = opts.slope || 0, curv = opts.curv || 0;
+    const harm = [];
+    for (let k = 1; k <= K; k++) {
+      if (k * f0 > Math.min(0.45 * sr, 8000)) break;
+      // the first harmonic gets a wider band on high notes (a rough f0 can be
+      // tens of Hz off there); the rest stay within 90 Hz
+      const cut = k === 1 ? Math.min(0.45 * f0, Math.max(90, 0.045 * f0), 170)
+                          : Math.min(0.45 * f0, Math.max(30, 1.5 * k * dmax), 90);
+      const z = baseband(x, a, b, sr, k * f0, cut, k * slope, k * curv);
+      if (z.re.length < 64) continue;
+      const span = k === 1 ? cut * 0.9 : Math.min(cut * 0.9, Math.max(25, 1.3 * k * dmax));
+      const h = fitHarmonic(z, span);
+      if (!h) continue;
+      h.k = k; h.z = z;
+      h.A = amp(h.one.a[0]);
+      harm.push(h);
+    }
+    if (!harm.length) return null;
+    const Amax = Math.max.apply(null, harm.map(function (h) { return h.A; }));
+    const use = harm.filter(function (h) { return h.A > Amax * 0.003; });   // within 50 dB
+    const strong = use.filter(function (h) { return h.A > Amax * 0.056; });  // within 25 dB
+    const T = (b - a) / sr;
+    // single-component estimate
+    let sw = 0, sf = 0;
+    for (const h of use) {
+      const w = h.k * h.k * h.A * h.A;
+      sw += w; sf += w * (h.k * f0 + h.one.f[0]) / h.k;
+    }
+    const single = sf / sw;
+    // envelope: a sinusoid in |z_k|^2 at k*delta, agreed across harmonics
+    const envs = [];
+    for (const h of strong) {
+      const e = envBeat(h.z, 2 / T, Math.min(h.k * dmax * 1.3, 0.45 * h.z.rate));
+      if (e && e.frac >= 0.3 && e.depth >= 0.04) envs.push({ k: h.k, d: e.f / h.k, depth: e.depth, w: h.k * h.k * h.A * h.A });
+    }
+    let egroup = [];
+    for (const p of envs) {
+      const g = envs.filter(function (q) { return Math.abs(q.d - p.d) < 0.03 + 0.05 * p.d; });
+      const wsum = function (arr) { return arr.reduce(function (s_, q) { return s_ + q.w; }, 0); };
+      if (g.length > egroup.length || (g.length === egroup.length && wsum(g) > wsum(egroup))) egroup = g;
+    }
+    let env = null;
+    if (egroup.length >= 2 || (egroup.length === 1 && strong.length === 1)) {
+      const ws = egroup.map(function (q) { return q.w; });
+      env = { delta: wmedian(egroup.map(function (q) { return q.d; }), ws),
+              depth: wmedian(egroup.map(function (q) { return q.depth; }), ws), ks: egroup.map(function (q) { return q.k; }) };
+    }
+    // the beat rate can move during a note (the two reeds drift by different
+    // amounts): try the envelope on overlapping 0.6 s pieces of the strongest harmonic
+    let moving = null;
+    if (!env && strong.length) {
+      const h = strong.reduce(function (p_, q) { return q.k * q.k * q.A * q.A > p_.k * p_.k * p_.A * p_.A ? q : p_; });
+      const L = Math.round(0.6 * h.z.rate), hop = Math.round(0.3 * h.z.rate), m = h.z.re.length;
+      const ds = [], dp = [];
+      let tries = 0;
+      for (let i0 = 0; i0 + L <= m; i0 += hop) {
+        tries++;
+        const e = envBeat(bbSlice(h.z, i0, i0 + L), 2 / 0.6, Math.min(h.k * dmax * 1.3, 0.45 * h.z.rate));
+        if (e && e.frac >= 0.3 && e.depth >= 0.04) { ds.push(e.f / h.k); dp.push(e.depth); }
+      }
+      if (tries >= 3 && ds.length >= Math.max(3, 0.6 * tries)) {
+        const md = median(ds), mn = Math.min.apply(null, ds), mx = Math.max.apply(null, ds);
+        if (mx - mn <= 0.6 * md) {
+          env = { delta: md, depth: median(dp), ks: [h.k], moving: true };
+          moving = [mn, mx];
+        }
+      }
+    }
+    // a beat seen on one harmonic only: loudness flutter makes two equal
+    // sidebands around the tone, a second reed makes one
+    let flutter = false;
+    if (env && env.ks.length === 1) {
+      const h = use.filter(function (q) { return q.k === env.ks[0]; })[0];
+      if (h) {
+        const f1 = h.one.f[0], kd = env.delta * h.k;
+        const lo = ampAt(h.z, f1 - kd), hi = ampAt(h.z, f1 + kd);
+        if (Math.min(lo, hi) / Math.max(lo, hi, 1e-30) > 0.5) { env = null; moving = null; flutter = true; }
+      }
+    }
+    // how strongly the loudness beats at all (to tell a silent reed from an unreadable beat)
+    const mod = flutter ? 0 : strong.length ? Math.max.apply(null, strong.map(function (h) { return modDepth(h.z); })) : 0;
+    // two-component fits: per harmonic, is the second component real?
+    const pairs = [];
+    for (const h of use) {
+      const t = h.two;
+      if (!t || !isFinite(t.cost)) continue;
+      const A1 = amp(t.a[0]), A2 = amp(t.a[1]);
+      const big = Math.max(A1, A2), small = Math.min(A1, A2);
+      const sep = Math.abs(t.f[1] - t.f[0]);
+      const gain = (h.one.cost - t.cost) / Math.max(1e-30, h.one.cost);
+      const res = Math.max(0, t.cost) / h.energy;
+      if (small / big < 0.03 || sep < 0.35 * h.cell || gain < 0.5 || res > 0.5) continue;
+      const fa = (h.k * f0 + t.f[0]) / h.k, fb = (h.k * f0 + t.f[1]) / h.k;
+      const Alo = fa < fb ? A1 : A2, Ahi = fa < fb ? A2 : A1;
+      pairs.push({ k: h.k, lo: Math.min(fa, fb), hi: Math.max(fa, fb), delta: sep / h.k,
+                   r: 20 * Math.log10(small / big), Alo: Alo, Ahi: Ahi, w: h.k * h.k * small * small });
+    }
+    let group = [];
+    for (const p of pairs) {
+      const g = pairs.filter(function (q) { return Math.abs(q.delta - p.delta) < 0.03 + 0.04 * p.delta; });
+      const wsum = function (arr) { return arr.reduce(function (s_, q) { return s_ + q.w; }, 0); };
+      if (g.length > group.length || (g.length === group.length && wsum(g) > wsum(group))) group = g;
+    }
+    let pair = null;
+    if (group.length >= 2 || (group.length === 1 && use.length === 1)) {
+      const ws = group.map(function (q) { return q.w; });
+      const delta = wmedian(group.map(function (q) { return q.delta; }), ws);
+      // a real pair beats: the envelope must agree (pitch wobble makes a
+      // second "tone" in the fit but no beat in the loudness)
+      const agree = env && (Math.abs(env.delta - delta) <= Math.max(0.08, 0.15 * delta) ||
+                            (moving && delta >= moving[0] - 0.1 && delta <= moving[1] + 0.1));
+      if (agree) {
+        const lo = wmedian(group.map(function (q) { return q.lo; }), ws);
+        const rr = wmedian(group.map(function (q) { return q.r; }), ws);
+        const loud = wmedian(group.map(function (q) { return q.Alo >= q.Ahi ? 0 : 1; }), ws);
+        pair = { lo: lo, hi: lo + delta, delta: delta, r: rr, louder: loud ? "hi" : "lo",
+                 harmonics: group.map(function (q) { return q.k; }), envOnly: false, moving: moving };
+      }
+    }
+    // unresolved but clearly beating: the beat from the envelope only (the
+    // two reed frequencies are not known)
+    if (!pair && env && env.depth >= 0.2) {
+      pair = { lo: null, hi: null, delta: env.delta, r: depthToDb(env.depth), louder: null,
+               harmonics: env.ks, envOnly: true, moving: moving };
+    }
+    // leak (for one-row captures): the weaker reed's level, only when a beat confirms it
+    const leakDb = pair ? pair.r : env ? depthToDb(env.depth) : -99;
+    // normalised residual of the chosen model (lower = better fit)
+    let rc = 0, re_ = 0;
+    const gk = pair && !pair.envOnly ? pair.harmonics : [];
+    for (const h of use) {
+      re_ += h.energy;
+      rc += Math.max(0, gk.indexOf(h.k) >= 0 ? h.two.cost : h.one.cost);
+    }
+    return {
+      resid: rc / Math.max(1e-30, re_),
+      single: { f: single }, pair: pair, env: env, leakDb: leakDb, drift: null, driftRange: null, mod: mod,
+      centre: pair && !pair.envOnly ? (pair.lo + pair.hi) / 2 : single, f0: f0, slope: slope, curv: curv,
+      levelDb: rmsDb(x, a, b),
+      harmonics: use.map(function (h) { return { k: h.k, f: (h.k * f0 + h.one.f[0]) / h.k, db: 20 * Math.log10(h.A + 1e-15) }; }),
+    };
+  }
+
+  return { fft: fft, baseband: baseband, analyse: analyse, median: median, rmsDb: rmsDb };
+})();
+if (typeof module !== "undefined") module.exports = DSP;
+
+const DSP_SRC = "'use strict';\n// ------------------------------------------------------------------ DSP\n// Precise reed frequencies and beat rate for a tremolo harmonica note.\n// For each harmonic k: demodulate at k*f0, low-pass, decimate to ~400 Hz,\n// then fit one and two complex sinusoids by least squares (variable\n// projection). Two reeds a few Hz apart appear as two components k*delta\n// apart at harmonic k; |z_k|^2 beats at exactly k*delta (cross-check).\nconst DSP = (function () {\n  function fft(re, im) {\n    const n = re.length;\n    for (let i = 1, j = 0; i < n; i++) {\n      let bit = n >> 1;\n      for (; j & bit; bit >>= 1) j ^= bit;\n      j ^= bit;\n      if (i < j) {\n        let t = re[i]; re[i] = re[j]; re[j] = t;\n        t = im[i]; im[i] = im[j]; im[j] = t;\n      }\n    }\n    for (let len = 2; len <= n; len <<= 1) {\n      const ang = -2 * Math.PI / len, wr = Math.cos(ang), wi = Math.sin(ang), h = len >> 1;\n      for (let i = 0; i < n; i += len) {\n        let cr = 1, ci = 0;\n        for (let j = 0; j < h; j++) {\n          const a = i + j, b = a + h;\n          const tr = re[b] * cr - im[b] * ci, ti = re[b] * ci + im[b] * cr;\n          re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;\n          const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr;\n        }\n      }\n    }\n  }\n\n  const lpCache = {};\n  function lowpass(rate, cut, len) {\n    const key = rate.toFixed(3) + \":\" + cut.toFixed(2) + \":\" + len;\n    if (lpCache[key]) return lpCache[key];\n    const h = new Float64Array(len), M = len - 1, x = 2 * cut / rate;\n    let sum = 0;\n    for (let i = 0; i < len; i++) {\n      const t = i - M / 2;\n      const sinc = t === 0 ? x : Math.sin(Math.PI * x * t) / (Math.PI * t);\n      const w = 0.42 - 0.5 * Math.cos(2 * Math.PI * i / M) + 0.08 * Math.cos(4 * Math.PI * i / M);\n      h[i] = sinc * w; sum += h[i];\n    }\n    for (let i = 0; i < len; i++) h[i] /= sum;\n    return (lpCache[key] = h);\n  }\n\n  // complex baseband of x[a..b) around fc, low-passed at cut, ~400 Hz rate\n  // slope (Hz/s) and curv (Hz/s^2): the carrier follows fc + slope*u + curv*u^2,\n  // u = time from the window's centre\n  function baseband(x, a, b, sr, fc, cut, slope, curv) {\n    const D1 = Math.max(1, Math.round(sr / 2400)), r1 = sr / D1;\n    const n = b - a;\n    let pr = new Float64Array(n), pi = new Float64Array(n);\n    if (!slope && !curv) {\n      const w = 2 * Math.PI * fc / sr, cw = Math.cos(w), sw = Math.sin(w);\n      let c = 1, s = 0;\n      for (let k = 0; k < n; k++) {\n        const v = x[a + k];\n        pr[k] = v * c; pi[k] = -v * s;\n        const nc = c * cw - s * sw; s = s * cw + c * sw; c = nc;\n        if ((k & 1023) === 1023) { const mg = Math.hypot(c, s); c /= mg; s /= mg; }\n      }\n    } else {\n      const tc = n / 2 / sr, sl = slope || 0, cv = curv || 0;\n      for (let k = 0; k < n; k++) {\n        const t = k / sr, u = t - tc;\n        const ph = 2 * Math.PI * (fc * t + 0.5 * sl * u * u + cv * u * u * u / 3);\n        const v = x[a + k];\n        pr[k] = v * Math.cos(ph); pi[k] = -v * Math.sin(ph);\n      }\n    }\n    let tr = new Float64Array(n), ti = new Float64Array(n);\n    for (let pass = 0; pass < 3; pass++) {\n      let ar = 0, ai = 0;\n      for (let k = 0; k < n; k++) {\n        ar += pr[k]; ai += pi[k];\n        if (k >= D1) { ar -= pr[k - D1]; ai -= pi[k - D1]; }\n        tr[k] = ar / D1; ti[k] = ai / D1;\n      }\n      let t = pr; pr = tr; tr = t; t = pi; pi = ti; ti = t;\n    }\n    const m1 = Math.floor(n / D1) - 3;\n    const ar = new Float64Array(m1), ai = new Float64Array(m1);\n    for (let j = 0; j < m1; j++) { ar[j] = pr[(j + 3) * D1 - 1]; ai[j] = pi[(j + 3) * D1 - 1]; }\n    const D2 = 6, len = 241, h = lowpass(r1, cut, len);\n    const m2 = Math.max(0, Math.floor((m1 - len) / D2));\n    const re = new Float64Array(m2), im = new Float64Array(m2);\n    for (let j = 0; j < m2; j++) {\n      let yr = 0, yi = 0;\n      const o = j * D2;\n      for (let q = 0; q < len; q++) { yr += h[q] * ar[o + q]; yi += h[q] * ai[o + q]; }\n      re[j] = yr; im[j] = yi;\n    }\n    return { re: re, im: im, rate: r1 / D2 };\n  }\n\n  // zero-padded Hann spectrum of a complex baseband: peaks within +-span Hz\n  function bbPeaks(z, span, pad) {\n    const m = z.re.length;\n    let N = 1;\n    while (N < m * (pad || 16)) N <<= 1;\n    const re = new Float64Array(N), im = new Float64Array(N);\n    for (let i = 0; i < m; i++) {\n      const wv = 0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / m);\n      re[i] = z.re[i] * wv; im[i] = z.im[i] * wv;\n    }\n    fft(re, im);\n    const df = z.rate / N, lim = Math.min(N / 2 - 2, Math.floor(span / df));\n    const mag = function (k) { const i = (k + N) % N; return 20 * Math.log10(Math.hypot(re[i], im[i]) + 1e-15); };\n    const out = [];\n    let pa = mag(-lim - 1), pb = mag(-lim);\n    for (let k = -lim; k <= lim; k++) {\n      const pc = mag(k + 1);\n      if (pb > pa && pb >= pc) {\n        const den = pa - 2 * pb + pc, d = den !== 0 ? 0.5 * (pa - pc) / den : 0;\n        out.push({ f: (k + d) * df, db: pb - 0.25 * (pa - pc) * d });\n      }\n      pa = pb; pb = pc;\n    }\n    out.sort(function (p, q) { return q.db - p.db; });\n    return out;\n  }\n\n  // least-squares fit of n complex sinusoids (frequencies f[] in Hz) to z:\n  // amplitudes by linear LS, cost = residual energy\n  function lsAmps(z, rate, f) {\n    const m = z.re.length, n = f.length, zr = z.re, zi = z.im;\n    if (n === 1) {\n      const w = 2 * Math.PI * f[0] / rate, cw = Math.cos(w), sw = Math.sin(w);\n      let br = 0, bi = 0, c = 1, s = 0;\n      for (let t = 0; t < m; t++) {\n        br += zr[t] * c + zi[t] * s; bi += zi[t] * c - zr[t] * s;\n        const nc = c * cw - s * sw; s = s * cw + c * sw; c = nc;\n      }\n      br /= m; bi /= m;\n      return { a: [[br, bi]], cost: energy(z) - m * (br * br + bi * bi) };\n    }\n    // two: G = [[m, g],[conj g, m]], g = sum e^{i(w2-w1)t}; b_k = sum e^{-i wk t} z\n    const w1 = 2 * Math.PI * f[0] / rate, w2 = 2 * Math.PI * f[1] / rate;\n    const cw1 = Math.cos(w1), sw1 = Math.sin(w1), cw2 = Math.cos(w2), sw2 = Math.sin(w2);\n    let b1r = 0, b1i = 0, b2r = 0, b2i = 0, c1 = 1, s1 = 0, c2 = 1, s2 = 0;\n    for (let t = 0; t < m; t++) {\n      b1r += zr[t] * c1 + zi[t] * s1; b1i += zi[t] * c1 - zr[t] * s1;\n      b2r += zr[t] * c2 + zi[t] * s2; b2i += zi[t] * c2 - zr[t] * s2;\n      let nc = c1 * cw1 - s1 * sw1; s1 = s1 * cw1 + c1 * sw1; c1 = nc;\n      nc = c2 * cw2 - s2 * sw2; s2 = s2 * cw2 + c2 * sw2; c2 = nc;\n    }\n    // g = sum of e^{i (w2-w1) t}: a geometric series\n    const dw = w2 - w1;\n    let gr, gi;\n    if (Math.abs(dw) < 1e-12) { gr = m; gi = 0; }\n    else {\n      // sum_{t<m} e^{i dw t} = e^{i dw (m-1)/2} sin(m dw/2)/sin(dw/2)\n      const ratio = Math.sin(m * dw / 2) / Math.sin(dw / 2), ph = dw * (m - 1) / 2;\n      gr = ratio * Math.cos(ph); gi = ratio * Math.sin(ph);\n    }\n    const det = m * m - (gr * gr + gi * gi);\n    if (det <= 1e-9 * m * m) return { a: [[b1r / m, b1i / m], [0, 0]], cost: Infinity };\n    const a1r = (m * b1r - (gr * b2r - gi * b2i)) / det, a1i = (m * b1i - (gr * b2i + gi * b2r)) / det;\n    const a2r = (m * b2r - (gr * b1r + gi * b1i)) / det, a2i = (m * b2i - (gr * b1i - gi * b1r)) / det;\n    const proj = (a1r * b1r + a1i * b1i) + (a2r * b2r + a2i * b2i);\n    return { a: [[a1r, a1i], [a2r, a2i]], cost: energy(z) - proj };\n  }\n  function energy(z) {\n    if (z.E !== undefined) return z.E;\n    let e = 0;\n    for (let t = 0; t < z.re.length; t++) e += z.re[t] * z.re[t] + z.im[t] * z.im[t];\n    z.E = e;\n    return e;\n  }\n\n  // refine frequencies by coordinate search with parabolic steps\n  function fit(z, f0s, step) {\n    let f = f0s.slice(), best = lsAmps(z, z.rate, f);\n    let st = step;\n    for (let it = 0; it < 24 && st > step * 1e-4; it++) {\n      let moved = false;\n      for (let i = 0; i < f.length; i++) {\n        const fm = f.slice(), fp = f.slice();\n        fm[i] -= st; fp[i] += st;\n        const cm = lsAmps(z, z.rate, fm).cost, cp = lsAmps(z, z.rate, fp).cost, c0 = best.cost;\n        const den = cm - 2 * c0 + cp;\n        let d = 0;\n        if (den > 0) d = 0.5 * (cm - cp) / den;\n        else d = cm < cp ? -1 : 1;\n        d = Math.max(-1, Math.min(1, d));\n        const ft = f.slice();\n        ft[i] += d * st;\n        const rt = lsAmps(z, z.rate, ft);\n        if (rt.cost < best.cost) { f = ft; best = rt; moved = true; }\n        else if (cm < best.cost || cp < best.cost) {\n          if (cm < cp) { f = fm; best = lsAmps(z, z.rate, f); } else { f = fp; best = lsAmps(z, z.rate, f); }\n          moved = true;\n        }\n      }\n      if (!moved) st *= 0.5;\n    }\n    return { f: f, a: best.a, cost: best.cost };\n  }\n\n  function amp(c) { return Math.hypot(c[0], c[1]); }\n\n  // analyse one harmonic's baseband: one- and two-component fits\n  function fitHarmonic(z, span) {\n    const T = z.re.length / z.rate, cell = 1 / T;\n    const pk = bbPeaks(z, span, 16);\n    if (!pk.length) return null;\n    const one = fit(z, [pk[0].f], cell / 4);\n    const e = energy(z);\n    // second start: the strongest peak of the residual after the one-tone fit\n    let f2 = null;\n    {\n      const m = z.re.length, rr = new Float64Array(m), ri = new Float64Array(m);\n      const w = 2 * Math.PI * one.f[0] / z.rate, ar = one.a[0][0], ai = one.a[0][1];\n      for (let t = 0; t < m; t++) {\n        const c = Math.cos(w * t), s = Math.sin(w * t);\n        rr[t] = z.re[t] - (ar * c - ai * s); ri[t] = z.im[t] - (ar * s + ai * c);\n      }\n      const pr = bbPeaks({ re: rr, im: ri, rate: z.rate }, span, 16);\n      for (let i = 0; i < pr.length; i++) {\n        if (Math.abs(pr[i].f - one.f[0]) > 0.5 * cell) { f2 = pr[i].f; break; }\n      }\n    }\n    let two = null;\n    if (f2 === null) {                       // unresolved: try both sides\n      let bestTwo = null;\n      for (const sgn of [-1, 1]) {\n        const t = fit(z, [one.f[0] - sgn * 0.3 * cell, one.f[0] + sgn * 0.7 * cell], cell / 4);\n        if (!bestTwo || t.cost < bestTwo.cost) bestTwo = t;\n      }\n      two = bestTwo;\n    } else {\n      two = fit(z, [one.f[0], f2], cell / 4);\n    }\n    return { one: one, two: two, energy: e, T: T, cell: cell };\n  }\n\n  // beat from |z|^2: a sinusoid at k*delta. Slow swells are removed by a\n  // quadratic fit first; depth = sinusoid amplitude / mean (= 2r/(1+r^2)),\n  // frac = share of the detrended variance the sinusoid explains.\n  function envBeat(z, lo, hi) {\n    const m = z.re.length, e = new Float64Array(m);\n    let mean = 0;\n    for (let i = 0; i < m; i++) { e[i] = z.re[i] * z.re[i] + z.im[i] * z.im[i]; mean += e[i]; }\n    mean /= m;\n    if (!(mean > 0) || hi <= lo) return null;\n    // quadratic detrend (orthogonal basis on u in [-1, 1])\n    let s0 = 0, s1 = 0, s2 = 0, q1 = 0, q2 = 0;\n    for (let i = 0; i < m; i++) {\n      const u = 2 * i / (m - 1) - 1, p2 = 1.5 * u * u - 0.5;\n      s0 += e[i]; s1 += e[i] * u; s2 += e[i] * p2; q1 += u * u; q2 += p2 * p2;\n    }\n    const c0 = s0 / m, c1 = s1 / q1, c2 = s2 / q2;\n    let v = 0;\n    for (let i = 0; i < m; i++) {\n      const u = 2 * i / (m - 1) - 1;\n      e[i] -= c0 + c1 * u + c2 * (1.5 * u * u - 0.5);\n      v += e[i] * e[i];\n    }\n    v /= m;\n    if (!(v > 0)) return null;\n    const zz = { re: e, im: new Float64Array(m), rate: z.rate };\n    const pk = bbPeaks(zz, hi, 16).filter(function (p) { return p.f >= lo && p.f <= hi; });\n    if (!pk.length) return null;\n    const ref = fit(zz, [pk[0].f], 0.25 / (m / z.rate));\n    const A = 2 * Math.hypot(ref.a[0][0], ref.a[0][1]);     // real sinusoid amplitude\n    return { f: Math.abs(ref.f[0]), depth: A / c0, frac: (A * A / 2) / v };\n  }\n  function bbSlice(z, i0, i1) { return { re: z.re.subarray(i0, i1), im: z.im.subarray(i0, i1), rate: z.rate }; }\n  function ampAt(z, f) { const r = lsAmps(z, z.rate, [f]); return Math.hypot(r.a[0][0], r.a[0][1]); }\n  // modulation of |z|^2 after removing slow swells: sqrt(2 var)/mean\n  function modDepth(z) {\n    const m = z.re.length, e = new Float64Array(m);\n    let mean = 0;\n    for (let i = 0; i < m; i++) { e[i] = z.re[i] * z.re[i] + z.im[i] * z.im[i]; mean += e[i]; }\n    mean /= m;\n    if (!(mean > 0)) return 0;\n    let s0 = 0, s1 = 0, s2 = 0, q1 = 0, q2 = 0;\n    for (let i = 0; i < m; i++) {\n      const u = 2 * i / (m - 1) - 1, p2 = 1.5 * u * u - 0.5;\n      s0 += e[i]; s1 += e[i] * u; s2 += e[i] * p2; q1 += u * u; q2 += p2 * p2;\n    }\n    let v = 0;\n    for (let i = 0; i < m; i++) {\n      const u = 2 * i / (m - 1) - 1, d = e[i] - (s0 / m + s1 / q1 * u + s2 / q2 * (1.5 * u * u - 0.5));\n      v += d * d;\n    }\n    return Math.sqrt(2 * v / m) / mean;\n  }\n  function depthToDb(d) {\n    if (!(d > 0)) return -99;\n    d = Math.min(d, 0.9999);\n    return 20 * Math.log10((1 - Math.sqrt(1 - d * d)) / d);\n  }\n\n  function median(a) {\n    const b = a.slice().sort(function (p, q) { return p - q; });\n    return b.length ? (b.length % 2 ? b[b.length >> 1] : 0.5 * (b[b.length / 2 - 1] + b[b.length / 2])) : NaN;\n  }\n  function wmedian(v, w) {\n    const idx = v.map(function (_, i) { return i; }).sort(function (p, q) { return v[p] - v[q]; });\n    const tot = w.reduce(function (p, q) { return p + q; }, 0);\n    let acc = 0;\n    for (const i of idx) { acc += w[i]; if (acc >= tot / 2) return v[i]; }\n    return NaN;\n  }\n  function rmsDb(x, a, b) {\n    let s = 0;\n    for (let i = a; i < b; i++) s += x[i] * x[i];\n    return 10 * Math.log10(s / Math.max(1, b - a) + 1e-20);\n  }\n\n  // least-squares polynomial fit y = c0 + c1 u + c2 u^2 (deg 1 or 2)\n  function polyfit(us, ys, deg) {\n    const n = deg + 1, A = [], bb = [];\n    for (let r = 0; r < n; r++) { A.push(new Array(n).fill(0)); bb.push(0); }\n    for (let i = 0; i < us.length; i++) {\n      const p = [1, us[i], us[i] * us[i]];\n      for (let r = 0; r < n; r++) { bb[r] += p[r] * ys[i]; for (let c = 0; c < n; c++) A[r][c] += p[r] * p[c]; }\n    }\n    for (let c = 0; c < n; c++) {                 // Gaussian elimination\n      let piv = c;\n      for (let r = c + 1; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;\n      let t = A[c]; A[c] = A[piv]; A[piv] = t; t = bb[c]; bb[c] = bb[piv]; bb[piv] = t;\n      if (Math.abs(A[c][c]) < 1e-15) return null;\n      for (let r = c + 1; r < n; r++) {\n        const f = A[r][c] / A[c][c];\n        for (let q = c; q < n; q++) A[r][q] -= f * A[c][q];\n        bb[r] -= f * bb[c];\n      }\n    }\n    const x = new Array(n).fill(0);\n    for (let r = n - 1; r >= 0; r--) {\n      let sum = bb[r];\n      for (let q = r + 1; q < n; q++) sum -= A[r][q] * x[q];\n      x[r] = sum / A[r][r];\n    }\n    return x;\n  }\n\n  // Analyse x[a..b): f0 = rough frequency of the note.\n  // Returns {single:{f}, pair:{lo, hi, delta, r, louder, envOnly}|null, env,\n  //          leakDb, drift (cents, start to end), driftRange, levelDb, harmonics}\n  function analyse(x, a, b, sr, f0, opts) {\n    opts = opts || {};\n    const dmax = opts.deltaMax || 22;\n    const K = opts.K || 6;\n    if (!opts.inner) {\n      for (const kk of [1, 1, 2]) {                  // re-centre, then step up a harmonic\n        const p = analyse(x, a, b, sr, f0, { deltaMax: dmax, K: kk, inner: true });\n        if (p) f0 = p.centre;\n      }\n      const T = (b - a) / sr;\n      // pitch track from six overlapping sub-windows; candidates: steady,\n      // linear and quadratic carriers. A slow beat can mimic drift, so each\n      // is tried and the best-fitting kept (simpler wins unless 10 % better).\n      const cands = [{ sl: 0, cv: 0, kind: \"steady\" }];\n      let track = null;\n      if (!opts.noDrift && T >= 1.0) {\n        const w = Math.min(0.5, T / 2), nW = 6, hop = (T - w) / (nW - 1), us = [], cs = [];\n        for (let q = 0; q < nW; q++) {\n          const s0 = a + Math.round(q * hop * sr), s1 = s0 + Math.round(w * sr);\n          const h = analyse(x, s0, s1, sr, f0, { deltaMax: dmax, K: 2, inner: true });\n          if (h) { us.push(q * hop + w / 2 - T / 2); cs.push(h.single.f); }\n        }\n        if (us.length >= 5) {\n          const l = polyfit(us, cs, 1), qd = polyfit(us, cs, 2);\n          track = { us: us, cs: cs, l: l, q: qd };\n          if (l) cands.push({ sl: l[1], cv: 0, kind: \"linear\" });\n          if (qd) cands.push({ sl: qd[1], cv: qd[2], kind: \"curved\" });\n        }\n      }\n      let best = null;\n      for (const c of cands) {\n        const rng = Math.abs(c.sl) * T + Math.abs(c.cv) * T * T / 4;      // Hz the carrier moves\n        if (c.kind !== \"steady\" && 1200 * Math.log2((f0 + rng) / f0) < 0.3) continue;\n        const r = analyse(x, a, b, sr, f0, { deltaMax: dmax, K: K, inner: true, slope: c.sl, curv: c.cv });\n        if (!r) continue;\n        r.carrier = c.kind;\n        if (!best || r.resid < best.resid * 0.9) best = r;\n      }\n      if (!best) return null;\n      const r = best;\n      // report the mean pitch over the window, not the pitch at its centre\n      // (mean of curv*u^2 over the window = curv*T^2/12)\n      if (r.curv) {\n        const add = r.curv * T * T / 12;\n        r.single.f += add; r.centre += add;\n        if (r.pair && !r.pair.envOnly) { r.pair.lo += add; r.pair.hi += add; }\n      }\n      // drift over the window from the chosen carrier (null when the steady\n      // model won but the sub-windows wandered: probably a slow beat)\n      const cf = function (u) { return f0 + r.slope * u + r.curv * u * u; };\n      if (r.carrier !== \"steady\") {\n        const n = 21; let mn = Infinity, mx = -Infinity;\n        for (let q = 0; q < n; q++) { const v = cf(-T / 2 + T * q / (n - 1)); mn = Math.min(mn, v); mx = Math.max(mx, v); }\n        r.drift = 1200 * Math.log2(cf(T / 2) / cf(-T / 2));\n        r.driftRange = 1200 * Math.log2(mx / mn);\n      } else if (track) {\n        const rg = 1200 * Math.log2(Math.max.apply(null, track.cs) / Math.min.apply(null, track.cs));\n        r.drift = rg < 1.5 ? 1200 * Math.log2(track.cs[track.cs.length - 1] / track.cs[0]) : null;\n        r.driftRange = rg < 1.5 ? rg : null;\n      } else { r.drift = null; r.driftRange = null; }\n      return r;\n    }\n    const slope = opts.slope || 0, curv = opts.curv || 0;\n    const harm = [];\n    for (let k = 1; k <= K; k++) {\n      if (k * f0 > Math.min(0.45 * sr, 8000)) break;\n      // the first harmonic gets a wider band on high notes (a rough f0 can be\n      // tens of Hz off there); the rest stay within 90 Hz\n      const cut = k === 1 ? Math.min(0.45 * f0, Math.max(90, 0.045 * f0), 170)\n                          : Math.min(0.45 * f0, Math.max(30, 1.5 * k * dmax), 90);\n      const z = baseband(x, a, b, sr, k * f0, cut, k * slope, k * curv);\n      if (z.re.length < 64) continue;\n      const span = k === 1 ? cut * 0.9 : Math.min(cut * 0.9, Math.max(25, 1.3 * k * dmax));\n      const h = fitHarmonic(z, span);\n      if (!h) continue;\n      h.k = k; h.z = z;\n      h.A = amp(h.one.a[0]);\n      harm.push(h);\n    }\n    if (!harm.length) return null;\n    const Amax = Math.max.apply(null, harm.map(function (h) { return h.A; }));\n    const use = harm.filter(function (h) { return h.A > Amax * 0.003; });   // within 50 dB\n    const strong = use.filter(function (h) { return h.A > Amax * 0.056; });  // within 25 dB\n    const T = (b - a) / sr;\n    // single-component estimate\n    let sw = 0, sf = 0;\n    for (const h of use) {\n      const w = h.k * h.k * h.A * h.A;\n      sw += w; sf += w * (h.k * f0 + h.one.f[0]) / h.k;\n    }\n    const single = sf / sw;\n    // envelope: a sinusoid in |z_k|^2 at k*delta, agreed across harmonics\n    const envs = [];\n    for (const h of strong) {\n      const e = envBeat(h.z, 2 / T, Math.min(h.k * dmax * 1.3, 0.45 * h.z.rate));\n      if (e && e.frac >= 0.3 && e.depth >= 0.04) envs.push({ k: h.k, d: e.f / h.k, depth: e.depth, w: h.k * h.k * h.A * h.A });\n    }\n    let egroup = [];\n    for (const p of envs) {\n      const g = envs.filter(function (q) { return Math.abs(q.d - p.d) < 0.03 + 0.05 * p.d; });\n      const wsum = function (arr) { return arr.reduce(function (s_, q) { return s_ + q.w; }, 0); };\n      if (g.length > egroup.length || (g.length === egroup.length && wsum(g) > wsum(egroup))) egroup = g;\n    }\n    let env = null;\n    if (egroup.length >= 2 || (egroup.length === 1 && strong.length === 1)) {\n      const ws = egroup.map(function (q) { return q.w; });\n      env = { delta: wmedian(egroup.map(function (q) { return q.d; }), ws),\n              depth: wmedian(egroup.map(function (q) { return q.depth; }), ws), ks: egroup.map(function (q) { return q.k; }) };\n    }\n    // the beat rate can move during a note (the two reeds drift by different\n    // amounts): try the envelope on overlapping 0.6 s pieces of the strongest harmonic\n    let moving = null;\n    if (!env && strong.length) {\n      const h = strong.reduce(function (p_, q) { return q.k * q.k * q.A * q.A > p_.k * p_.k * p_.A * p_.A ? q : p_; });\n      const L = Math.round(0.6 * h.z.rate), hop = Math.round(0.3 * h.z.rate), m = h.z.re.length;\n      const ds = [], dp = [];\n      let tries = 0;\n      for (let i0 = 0; i0 + L <= m; i0 += hop) {\n        tries++;\n        const e = envBeat(bbSlice(h.z, i0, i0 + L), 2 / 0.6, Math.min(h.k * dmax * 1.3, 0.45 * h.z.rate));\n        if (e && e.frac >= 0.3 && e.depth >= 0.04) { ds.push(e.f / h.k); dp.push(e.depth); }\n      }\n      if (tries >= 3 && ds.length >= Math.max(3, 0.6 * tries)) {\n        const md = median(ds), mn = Math.min.apply(null, ds), mx = Math.max.apply(null, ds);\n        if (mx - mn <= 0.6 * md) {\n          env = { delta: md, depth: median(dp), ks: [h.k], moving: true };\n          moving = [mn, mx];\n        }\n      }\n    }\n    // a beat seen on one harmonic only: loudness flutter makes two equal\n    // sidebands around the tone, a second reed makes one\n    let flutter = false;\n    if (env && env.ks.length === 1) {\n      const h = use.filter(function (q) { return q.k === env.ks[0]; })[0];\n      if (h) {\n        const f1 = h.one.f[0], kd = env.delta * h.k;\n        const lo = ampAt(h.z, f1 - kd), hi = ampAt(h.z, f1 + kd);\n        if (Math.min(lo, hi) / Math.max(lo, hi, 1e-30) > 0.5) { env = null; moving = null; flutter = true; }\n      }\n    }\n    // how strongly the loudness beats at all (to tell a silent reed from an unreadable beat)\n    const mod = flutter ? 0 : strong.length ? Math.max.apply(null, strong.map(function (h) { return modDepth(h.z); })) : 0;\n    // two-component fits: per harmonic, is the second component real?\n    const pairs = [];\n    for (const h of use) {\n      const t = h.two;\n      if (!t || !isFinite(t.cost)) continue;\n      const A1 = amp(t.a[0]), A2 = amp(t.a[1]);\n      const big = Math.max(A1, A2), small = Math.min(A1, A2);\n      const sep = Math.abs(t.f[1] - t.f[0]);\n      const gain = (h.one.cost - t.cost) / Math.max(1e-30, h.one.cost);\n      const res = Math.max(0, t.cost) / h.energy;\n      if (small / big < 0.03 || sep < 0.35 * h.cell || gain < 0.5 || res > 0.5) continue;\n      const fa = (h.k * f0 + t.f[0]) / h.k, fb = (h.k * f0 + t.f[1]) / h.k;\n      const Alo = fa < fb ? A1 : A2, Ahi = fa < fb ? A2 : A1;\n      pairs.push({ k: h.k, lo: Math.min(fa, fb), hi: Math.max(fa, fb), delta: sep / h.k,\n                   r: 20 * Math.log10(small / big), Alo: Alo, Ahi: Ahi, w: h.k * h.k * small * small });\n    }\n    let group = [];\n    for (const p of pairs) {\n      const g = pairs.filter(function (q) { return Math.abs(q.delta - p.delta) < 0.03 + 0.04 * p.delta; });\n      const wsum = function (arr) { return arr.reduce(function (s_, q) { return s_ + q.w; }, 0); };\n      if (g.length > group.length || (g.length === group.length && wsum(g) > wsum(group))) group = g;\n    }\n    let pair = null;\n    if (group.length >= 2 || (group.length === 1 && use.length === 1)) {\n      const ws = group.map(function (q) { return q.w; });\n      const delta = wmedian(group.map(function (q) { return q.delta; }), ws);\n      // a real pair beats: the envelope must agree (pitch wobble makes a\n      // second \"tone\" in the fit but no beat in the loudness)\n      const agree = env && (Math.abs(env.delta - delta) <= Math.max(0.08, 0.15 * delta) ||\n                            (moving && delta >= moving[0] - 0.1 && delta <= moving[1] + 0.1));\n      if (agree) {\n        const lo = wmedian(group.map(function (q) { return q.lo; }), ws);\n        const rr = wmedian(group.map(function (q) { return q.r; }), ws);\n        const loud = wmedian(group.map(function (q) { return q.Alo >= q.Ahi ? 0 : 1; }), ws);\n        pair = { lo: lo, hi: lo + delta, delta: delta, r: rr, louder: loud ? \"hi\" : \"lo\",\n                 harmonics: group.map(function (q) { return q.k; }), envOnly: false, moving: moving };\n      }\n    }\n    // unresolved but clearly beating: the beat from the envelope only (the\n    // two reed frequencies are not known)\n    if (!pair && env && env.depth >= 0.2) {\n      pair = { lo: null, hi: null, delta: env.delta, r: depthToDb(env.depth), louder: null,\n               harmonics: env.ks, envOnly: true, moving: moving };\n    }\n    // leak (for one-row captures): the weaker reed's level, only when a beat confirms it\n    const leakDb = pair ? pair.r : env ? depthToDb(env.depth) : -99;\n    // normalised residual of the chosen model (lower = better fit)\n    let rc = 0, re_ = 0;\n    const gk = pair && !pair.envOnly ? pair.harmonics : [];\n    for (const h of use) {\n      re_ += h.energy;\n      rc += Math.max(0, gk.indexOf(h.k) >= 0 ? h.two.cost : h.one.cost);\n    }\n    return {\n      resid: rc / Math.max(1e-30, re_),\n      single: { f: single }, pair: pair, env: env, leakDb: leakDb, drift: null, driftRange: null, mod: mod,\n      centre: pair && !pair.envOnly ? (pair.lo + pair.hi) / 2 : single, f0: f0, slope: slope, curv: curv,\n      levelDb: rmsDb(x, a, b),\n      harmonics: use.map(function (h) { return { k: h.k, f: (h.k * f0 + h.one.f[0]) / h.k, db: 20 * Math.log10(h.A + 1e-15) }; }),\n    };\n  }\n\n  return { fft: fft, baseband: baseband, analyse: analyse, median: median, rmsDb: rmsDb };\n})();\nif (typeof module !== \"undefined\") module.exports = DSP;\n";
+'use strict';
+// ------------------------------------------------------------------ model
+// Harp layouts, keys, wetness schemes, and the analysis of a measured map.
+const Model = (function () {
+  const SHARP = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+  const FLAT = ["C", "D♭", "D", "E♭", "E", "F", "G♭", "G", "A♭", "A", "B♭", "B"];
+  const NAMES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  function hz(m, a4) { return a4 * Math.pow(2, (m - 69) / 12); }
+  function cents(f, g) { return 1200 * Math.log2(f / g); }
+  function parseNote(s) {
+    const m = /^\s*([A-Ga-g])([#♯b♭]?)(-?\d)\s*$/.exec(s);
+    if (!m) return null;
+    let v = NAMES[m[1].toUpperCase()] + (m[2] === "#" || m[2] === "♯" ? 1 : m[2] ? -1 : 0);
+    return 12 * (parseInt(m[3], 10) + 1) + v;
+  }
+  function noteName(m, flat) {
+    const r = Math.round(m);
+    return (flat ? FLAT : SHARP)[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1);
+  }
+
+  // ---------------------------------------------------------------- layouts
+  // Each layout: cells in physical order, {label, breath, semi} where semi is
+  // semitones from the key note. Both rows of a cell are the same note.
+  const ASIAN24 = [-5, 2, 0, 5, 4, 9, 7, 11, 12, 14, 16, 17, 19, 21, 24, 23,
+                   28, 26, 31, 29, 36, 33, 40, 35];
+  function asian(holes) {
+    const out = [];
+    for (let h = 1; h <= 24; h++) {
+      if (holes === 21 && (h < 2 || h > 22)) continue;
+      const n = holes === 24 ? h : h - 1;
+      out.push({ label: String(n), breath: h % 2 ? "blow" : "draw", semi: ASIAN24[h - 1] });
+    }
+    return out;
+  }
+  function richter(blow, draw) {       // notes for the C harp; pair numbers 1..n
+    const b = blow.split(/\s+/), d = draw.split(/\s+/), out = [];
+    for (let i = 0; i < b.length; i++) {
+      out.push({ label: (i + 1) + "+", breath: "blow", semi: parseNote(b[i]) - 60 });
+      out.push({ label: String(i + 1), breath: "draw", semi: parseNote(d[i]) - 60 });
+    }
+    return out;
+  }
+  const LAYOUTS = {
+    asian24: { name: "Asian 24-hole (Tombo, Suzuki, Skydiver, Easttop …)", kind: "asian", cells: asian(24), foundation: "bottom" },
+    asian21: { name: "Asian 21-hole (Tombo Band 21, Suzuki Humming …)", kind: "asian", cells: asian(21), foundation: "bottom" },
+    echo48: { name: "Richter 48 (Hohner Echo 48, Echo Harp 2×48, 53/48, Big Valley)", kind: "richter",
+              cells: richter("E3 G3 C4 E4 G4 C5 E5 G5 C6 E6 G6 C7", "G3 B3 D4 F4 A4 B4 D5 F5 A5 B5 D6 F6"), foundation: "top" },
+    echo32: { name: "Richter 32 (Hohner Echo 32, Echo Harp 2×32)", kind: "richter",
+              cells: richter("E4 G4 C5 E5 G5 C6 E6 G6", "G4 B4 D5 F5 A5 B5 D6 F6"), foundation: "top" },
+    golden: { name: "Hohner Golden Melody tremolo (40)", kind: "richter",
+              cells: richter("C4 E4 G4 C5 E5 G5 C6 E6 G6 C7", "D4 G4 B4 D5 F5 A5 B5 D6 F6 A6"), foundation: "top" },
+    sailor: { name: "Seydel Sailor (24)", kind: "richter",
+              cells: richter("C4 E4 G4 C5 E5 G5 C6 E6 G6 C7 E7 G7", "D4 G4 B4 D5 F5 A5 B5 D6 F6 A6 B6 D7"), foundation: "top" },
+    custom: { name: "Custom (type the notes)", kind: "custom", cells: [], foundation: "bottom" },
+  };
+  // Asian keys in Tombo's order: the key note (24-hole hole 3) as MIDI
+  const ASIAN_KEYS = [["Low D", 50], ["Low D♯ / E♭", 51], ["E", 52], ["F", 53], ["F♯", 54],
+                      ["G", 55], ["G♯ / A♭", 56], ["A", 57], ["A♯ / B♭", 58], ["B", 59],
+                      ["C", 60], ["C♯ / D♭", 61], ["D", 62], ["D♯ / E♭", 63]];
+  // Richter keys: C at C4; C♯…F♯ above, G…B below (the usual harmonica order)
+  const RICHTER_KEYS = [["G", 55], ["G♯ / A♭", 56], ["A", 57], ["B♭", 58], ["B", 59], ["C", 60],
+                        ["C♯ / D♭", 61], ["D", 62], ["E♭", 63], ["E", 64], ["F", 65], ["F♯", 66]];
+
+  // the notes to measure for a setup: [{i, label, breath, m (MIDI), name}]
+  function notes(setup) {
+    const L = LAYOUTS[setup.layout];
+    let cells = L.cells, base = setup.keyMidi + 12 * (setup.octave || 0);
+    if (L.kind === "custom") {
+      cells = customCells(setup.customBlow || "", setup.customDraw || "");
+      base = 60 + 12 * (setup.octave || 0);
+    }
+    const flat = [1, 3, 6, 8, 10].indexOf(((setup.keyMidi % 12) + 12) % 12) >= 0 && L.kind !== "custom";
+    return cells.map(function (c, i) {
+      const m = base + c.semi;
+      return { i: i, label: c.label, breath: c.breath, m: m, name: noteName(m, flat) };
+    });
+  }
+  function customCells(blow, draw) {
+    const b = blow.trim() ? blow.trim().split(/[\s,]+/) : [], d = draw.trim() ? draw.trim().split(/[\s,]+/) : [];
+    const out = [];
+    for (let i = 0; i < Math.max(b.length, d.length); i++) {
+      if (i < b.length && parseNote(b[i]) !== null) out.push({ label: (i + 1) + "+", breath: "blow", semi: parseNote(b[i]) - 60 });
+      if (i < d.length && parseNote(d[i]) !== null) out.push({ label: String(i + 1), breath: "draw", semi: parseNote(d[i]) - 60 });
+    }
+    return out;
+  }
+
+  // ---------------------------------------------------------------- schemes
+  // Pat Missin's six wetness levels: cents at C4, C5, C6, C7
+  const MISSIN = [["Almost dry", [5, 4, 3.25, 2.5]], ["Slightly wet", [10, 8, 6.5, 5]],
+                  ["Moderately wet", [15, 12, 9.75, 7.5]], ["Wet", [20, 16, 13, 10]],
+                  ["Very wet", [25, 20, 16, 12.5]], ["Extremely wet", [30, 24, 19, 15]]];
+  function anchorCents(m, anchors, firstC) {          // anchors at C(firstC), C(firstC+1) …
+    const x = (m - 12 * (firstC + 1)) / 12, n = anchors.length;
+    let c;
+    if (x <= 0) c = anchors[0] + (anchors[1] - anchors[0]) * x;
+    else if (x >= n - 1) c = anchors[n - 1] + (anchors[n - 1] - anchors[n - 2]) * (x - n + 1);
+    else { const i = Math.floor(x), t = x - i; c = anchors[i] + (anchors[i + 1] - anchors[i]) * t; }
+    return Math.max(1, Math.min(60, c));
+  }
+  // beat for a foundation f and an offset c (cents), by tremolo-row setup
+  function beatOf(f, c, rowCfg) {
+    if (rowCfg === "flat") return f * (1 - Math.pow(2, -c / 1200));
+    if (rowCfg === "split") return f * (Math.pow(2, c / 2400) - Math.pow(2, -c / 2400));
+    return f * (Math.pow(2, c / 1200) - 1);
+  }
+  function centsOfBeat(f, b, rowCfg) {
+    if (rowCfg === "flat") return -1200 * Math.log2(Math.max(1e-9, 1 - b / f));
+    if (rowCfg === "split") return 2400 / Math.LN2 * Math.asinh(b / (2 * f));
+    return 1200 * Math.log2(1 + b / f);
+  }
+  const SCHEMES = [
+    { id: "match", name: "Match this harp (even out strays)" },
+    { id: "missin", name: "Pat Missin's wetness levels" },
+    { id: "cents", name: "Fixed offset (cents)" },
+    { id: "beat", name: "Fixed beat (Hz)" },
+    { id: "power", name: "Power law (beat at A4, growth per octave)" },
+    { id: "ends", name: "Two ends (Rick Epping): beat at the lowest and highest note" },
+    { id: "accordion", name: "Accordion rule (2/3 of the cents each octave up)" },
+    { id: "echo", name: "Hohner Echo rule (22⅓ cents at C4, ⅓ cent less per semitone)" },
+    { id: "anchors", name: "My own table (cents at each C)" },
+  ];
+  // target offset (cents) at MIDI m with nominal foundation fNom (Hz)
+  function targetCents(sch, m, fNom, rowCfg, ctx) {
+    const p = sch.params || {};
+    switch (sch.id) {
+      case "missin": return anchorCents(m, MISSIN[p.level || 0][1], 4);
+      case "cents": return p.cents;
+      case "beat": return centsOfBeat(fNom, p.beat, rowCfg);
+      case "power": return centsOfBeat(fNom, p.b0 * Math.pow(2, p.p * (m - 69) / 12), rowCfg);
+      case "ends": {
+        const lo = ctx.mLo, hi = ctx.mHi;
+        const cLo = centsOfBeat(hz(lo, ctx.a4), p.bLo, rowCfg), cHi = centsOfBeat(hz(hi, ctx.a4), p.bHi, rowCfg);
+        return hi > lo ? cLo + (cHi - cLo) * (m - lo) / (hi - lo) : cLo;
+      }
+      case "accordion": return Math.min(1.5 * p.cA4, p.cA4 * Math.pow(2 / 3, (m - 69) / 12));
+      case "echo": return Math.max(2, 22 + 1 / 3 - (m - 60) / 3);
+      case "anchors": return anchorCents(m, p.anchors, 3);
+      case "match": {
+        if (!ctx.fit) return anchorCents(m, MISSIN[2][1], 4);
+        return centsOfBeat(fNom, ctx.fit.b0 * Math.pow(2, ctx.fit.p * (m - 69) / 12), rowCfg);
+      }
+    }
+    return 10;
+  }
+
+  // Theil–Sen fit of log2(beat) against semitones: beat = b0 * 2^(p*(m-69)/12)
+  function fitPower(pts) {
+    if (pts.length < 3) return null;
+    const sl = [];
+    for (let i = 0; i < pts.length; i++) for (let j = i + 1; j < pts.length; j++) {
+      if (pts[j].m !== pts[i].m) sl.push((Math.log2(pts[j].b) - Math.log2(pts[i].b)) / ((pts[j].m - pts[i].m) / 12));
+    }
+    const p = med(sl);
+    const b0 = Math.pow(2, med(pts.map(function (q) { return Math.log2(q.b) - p * (q.m - 69) / 12; })));
+    return { p: p, b0: b0 };
+  }
+  function med(a) {
+    const b = a.slice().sort(function (x, y) { return x - y; });
+    if (!b.length) return NaN;
+    return b.length % 2 ? b[b.length >> 1] : 0.5 * (b[b.length / 2 - 1] + b[b.length / 2]);
+  }
+  function mad(a) { const m = med(a); return med(a.map(function (x) { return Math.abs(x - m); })); }
+  // describe a power-law fit in Missin's words
+  function describeFit(fit, a4) {
+    const cA4 = centsOfBeat(a4, fit.b0, "sharp"), cC5 = centsOfBeat(hz(72, a4), fit.b0 * Math.pow(2, fit.p * 3 / 12), "sharp");
+    let best = 0;
+    for (let i = 1; i < MISSIN.length; i++) if (Math.abs(MISSIN[i][1][1] - cC5) < Math.abs(MISSIN[best][1][1] - cC5)) best = i;
+    return "≈ " + MISSIN[best][0].toLowerCase() + ", beat × " + Math.pow(2, fit.p).toFixed(2) +
+           " per octave (p = " + fit.p.toFixed(2) + "), " + cA4.toFixed(1) + " cents at A4";
+  }
+
+  // ---------------------------------------------------------------- analysis
+  // map: {i: {both: res, row: res, rowName: "top"|"bottom"}}; res from DSP.analyse
+  // setup: {layout, keyMidi, octave, a4, foundation: "top"|"bottom"|"auto",
+  //         rowCfg: "sharp"|"flat"|"split", scheme, advice: "relative"|"absolute",
+  //         tolC, tolB}
+  function analyseMap(setup, map) {
+    const ns = notes(setup), a4 = setup.a4, L = LAYOUTS[setup.layout];
+    const rowCfg = setup.rowCfg || "sharp";
+    const tolC = setup.tolC || 3, tolB = setup.tolB || 0.3;
+    const rows = ns.map(function (n) {
+      const e = map[n.i] || {};
+      const r = { n: n, fNom: hz(n.m, a4), both: e.both || null, single: e.row || null, rowName: e.rowName || null,
+                  flags: [], top: null, bottom: null };
+      if (r.both && r.both.pair) {
+        r.delta = r.both.pair.delta;
+        r.envOnly = !!r.both.pair.envOnly;
+        if (!r.envOnly) { r.lo = r.both.pair.lo; r.hi = r.both.pair.hi; }
+        else r.flags.push("the two reeds were too close to separate; only the beat was measured");
+      } else if (r.both && r.both.mod !== undefined && r.both.mod >= 0.1) {
+        r.unreadable = true;
+        r.flags.push("the loudness beats but the beat could not be read: play it again, as steadily as you can");
+      } else if (r.both) {
+        r.dead = true;
+        r.flags.push("only one reed is sounding (or the other is very weak): check it for a blockage or a bad gap — not a tuning problem");
+      }
+      if (r.both && r.both.pair && r.both.pair.moving) {
+        const mv = r.both.pair.moving;
+        r.flags.push("the beat moved between " + mv[0].toFixed(1) + " and " + mv[1].toFixed(1) + " Hz during the note: play it again more steadily for a firmer reading");
+      }
+      const rg = r.both ? r.both.driftRange : null;
+      if (rg !== null && rg !== undefined && rg > 3) r.flags.push("the pitch moved " + rg.toFixed(1) + " c during the note: blow more steadily");
+      if (r.single && r.single.leakDb > -26) r.flags.push("the other row leaked in (" + r.single.leakDb.toFixed(0) + " dB): cover it better");
+      return r;
+    });
+    // can the rows be told apart at all? Not when the reeds are nearly in
+    // unison, or the lip/tape shift is large next to their spacing
+    const spac = [], shifts = [];
+    for (const r of rows) {
+      if (!r.single || r.lo === undefined) continue;
+      const f = r.single.single.f, dc = cents(r.hi, r.lo);
+      spac.push(dc); shifts.push(Math.min(Math.abs(cents(f, r.lo)), Math.abs(cents(f, r.hi))));
+    }
+    const rowsUncertain = spac.length >= 3 && (med(spac) < 6 || med(shifts) > 0.25 * med(spac));
+    // which reed the one-row capture is: nearest of the pair, only when clear
+    const votes = { lo: 0, hi: 0 };
+    for (const r of rows) {
+      if (!r.single || r.lo === undefined || rowsUncertain) continue;
+      const f = r.single.single.f;
+      const dl = Math.abs(cents(f, r.lo)), dh = Math.abs(cents(f, r.hi)), dc = cents(r.hi, r.lo);
+      if (Math.min(dl, dh) < 0.35 * dc) {
+        r.singleIs = dl < dh ? "lo" : "hi";
+        votes[r.singleIs]++;
+        if (Math.min(dl, dh) > 3) r.flags.push("the pitch shifted " + Math.min(dl, dh).toFixed(1) + " c when played alone (lip, tape, or the reeds pulling)");
+      } else r.ambiguous = true;
+    }
+    const nv = votes.lo + votes.hi;
+    const majority = nv >= 3 ? (votes.lo >= votes.hi ? "lo" : "hi") : null;
+    const strongMaj = majority && nv >= 5 && Math.max(votes.lo, votes.hi) / nv >= 0.6;
+    for (const r of rows) {
+      // the same row is the foundation across a harp: a note that disagrees
+      // with a clear majority most likely had a lip shift or a leak
+      if (strongMaj && r.singleIs && r.singleIs !== majority) {
+        r.singleIs = majority;
+        r.flags.push("the reed played alone matched the other reed here (lip shift or leak?); assumed the same as the rest of the harp");
+      }
+      if (r.ambiguous) {
+        if (majority) { r.singleIs = majority; r.flags.push("the reeds are too close to tell which is which here; assumed the same as the rest of the harp"); }
+        else r.flags.push("the reeds are too close to tell which is which");
+      }
+    }
+    // reed frequencies by row
+    for (const r of rows) {
+      if (r.lo === undefined) { if (r.single) r[r.rowName] = r.single.single.f; continue; }
+      if (r.singleIs) {
+        const other = r.rowName === "top" ? "bottom" : "top";
+        r[r.rowName] = r.singleIs === "lo" ? r.lo : r.hi;
+        r[other] = r.singleIs === "lo" ? r.hi : r.lo;
+      }
+    }
+    // foundation row from the measurement: with a sharp tremolo row the
+    // foundation is the lower reed on most notes (flat: the higher)
+    let lowerTop = 0, lowerBottom = 0;
+    for (const r of rows) if (r.top && r.bottom) { if (r.top < r.bottom) lowerTop++; else lowerBottom++; }
+    let measuredF = null;
+    const nb = lowerTop + lowerBottom;
+    if (nb >= 3 && rowCfg !== "split") {
+      const lowerRow = lowerTop > lowerBottom ? "top" : "bottom", share = Math.max(lowerTop, lowerBottom) / nb;
+      if (share >= 0.7) measuredF = rowCfg === "flat" ? (lowerRow === "top" ? "bottom" : "top") : lowerRow;
+    }
+    let foundation = setup.foundation, conflict = false;
+    if (foundation === "auto") foundation = measuredF || L.foundation;
+    else if (measuredF && measuredF !== foundation) { conflict = true; foundation = measuredF; }
+    const tremRow = foundation === "top" ? "bottom" : "top";
+    for (const r of rows) {
+      if (r.top && r.bottom) { r.fF = r[foundation]; r.fT = r[tremRow]; r.rowsKnown = true; }
+      else if (r.lo !== undefined && rowCfg !== "split") {          // assume the setup convention
+        r.fF = rowCfg === "flat" ? r.hi : r.lo; r.fT = rowCfg === "flat" ? r.lo : r.hi; r.rowsKnown = false;
+      } else { r.fF = r[foundation] || null; r.fT = r[tremRow] || null; r.rowsKnown = !!(r.fF && r.fT); }
+    }
+    // the harp's own reference: median foundation deviation (ET)
+    const justSkip = function (r) { return L.kind === "richter" && [4, 11].indexOf(((r.n.m - setup.keyMidi) % 12 + 12) % 12) >= 0; };
+    const devF = rows.filter(function (r) { return r.fF && !justSkip(r); }).map(function (r) { return cents(r.fF, r.fNom); });
+    const refDev = devF.length >= 3 ? med(devF) : 0;
+    const a4Fit = a4 * Math.pow(2, refDev / 1200);
+    // Richter thirds (E and B on a C harp: the thirds of the C and G chords) tuned just?
+    let justThirds = false;
+    if (L.kind === "richter") {
+      const th = rows.filter(function (r) { return r.fF && justSkip(r); }).map(function (r) { return cents(r.fF, r.fNom) - refDev; });
+      if (th.length >= 2 && med(th) < -8 && med(th) > -20) justThirds = true;
+    }
+    // fit of the measured beats (for "match this harp" and the description)
+    const pts = rows.filter(function (r) { return r.delta > 0.05; }).map(function (r) { return { m: r.n.m, b: r.delta }; });
+    const fit = fitPower(pts);
+    const mLo = Math.min.apply(null, ns.map(function (n) { return n.m; })), mHi = Math.max.apply(null, ns.map(function (n) { return n.m; }));
+    const ref = setup.advice === "absolute" ? a4 : a4Fit;
+    const ctx = { fit: fit, a4: ref, mLo: mLo, mHi: mHi };
+    for (const r of rows) {
+      r.fNomRef = hz(r.n.m, ref);
+      if (justThirds && justSkip(r)) r.fNomRef *= Math.pow(2, -13.7 / 1200);
+      r.cTarget = targetCents(setup.scheme, r.n.m, r.fNomRef, rowCfg, ctx);
+      r.bTarget = beatOf(r.fNomRef, r.cTarget, rowCfg);
+      r.advice = [];
+      if (r.fF) { r.errF = cents(r.fF, r.fNomRef); r.cMeas = r.fT ? cents(r.fT, r.fF) : null; }
+      if (r.delta !== undefined) {
+        r.errB = r.delta - r.bTarget;
+        r.beatOk = Math.abs(r.errB) <= Math.max(tolB, 0.1 * r.bTarget);
+      }
+      adviseRow(r, setup, rowCfg, tolC, conflict);
+    }
+    return { rows: rows, foundation: foundation, measuredFoundation: measuredF, conflict: conflict, tremRow: tremRow,
+             rowsUncertain: rowsUncertain,
+             a4Fit: a4Fit, refDev: refDev, fit: fit, fitText: fit ? describeFit(fit, a4Fit) : null,
+             justThirds: justThirds, ctx: ctx };
+  }
+
+  function dir(c) { return c > 0 ? "sharp" : "flat"; }
+  function beatAdvice(r, cph) {
+    return "Beat " + Math.abs(r.errB).toFixed(2) + " Hz too " + (r.errB > 0 ? "fast" : "slow") + " (" + r.delta.toFixed(2) +
+           " Hz, target " + r.bTarget.toFixed(2) + "): " + (r.errB > 0 ? "bring the reeds closer" : "move the reeds apart") +
+           " by about " + (Math.abs(r.errB) * cph).toFixed(1) + " c in all";
+  }
+  function adviseRow(r, setup, rowCfg, tolC, conflict) {
+    const cph = 1200 / Math.LN2 / r.fNomRef;            // cents per Hz of beat here
+    if (r.dead) { r.status = "bad"; return; }
+    if (r.unreadable) { r.status = "warn"; return; }
+    if (r.delta === undefined && !r.fF) { r.status = "unmeasured"; return; }
+    // only the beat is known (split tuning, reeds unresolved, or the rows
+    // contradict the setting): advise on the beat alone
+    if (rowCfg === "split" || conflict || (r.envOnly && !r.fF) || (r.delta !== undefined && !r.fT)) {
+      if (r.delta === undefined) { r.status = "unmeasured"; return; }
+      r.status = r.beatOk ? "ok" : Math.abs(r.errB) > 2 * Math.max(setup.tolB || 0.3, 0.1 * r.bTarget) ? "bad" : "warn";
+      if (!r.beatOk) r.advice.push(beatAdvice(r, cph));
+      return;
+    }
+    const fOff = !!(r.fF && Math.abs(r.errF) > tolC);
+    const tremName = r.rowsKnown ? "the tremolo reed" : "the " + (rowCfg === "flat" ? "lower" : "higher") + " reed";
+    const fName = r.rowsKnown ? "The foundation reed" : "The " + (rowCfg === "flat" ? "higher" : "lower") + " reed";
+    if (fOff) {
+      r.advice.push(fName + " is " + Math.abs(r.errF).toFixed(1) + " c " + dir(r.errF) + ": " + (r.errF > 0 ? "lower" : "raise") +
+                    " it first (" + (r.errF > 0 ? "metal off near the base" : "metal off near the tip") + ") and re-measure");
+    }
+    if (r.fT && r.fF) {
+      // tremolo target from the foundation's target if that is off, else from the measured foundation
+      const fBase = fOff ? r.fNomRef : r.fF;
+      const ratio = rowCfg === "flat" ? Math.pow(2, -r.cTarget / 1200) : Math.pow(2, r.cTarget / 1200);
+      r.fTtarget = fBase * ratio;
+      r.errT = cents(r.fT, r.fTtarget);
+      // with a good foundation the beat tolerance decides; otherwise the cents
+      const need = fOff ? Math.abs(r.errT) > 0.5 : (r.beatOk === undefined ? Math.abs(r.errT) > tolC : !r.beatOk);
+      if (need) {
+        const bNote = r.delta !== undefined ? " (beat " + r.delta.toFixed(2) + " Hz, target " + r.bTarget.toFixed(2) + ")" : "";
+        const verb = (r.errT > 0 ? "lower " : "raise ");
+        r.advice.push((fOff ? "Then " + verb : verb.charAt(0).toUpperCase() + verb.slice(1)) + tremName + " " + Math.abs(r.errT).toFixed(1) + " c" + bNote +
+                      "; here 1 Hz of beat ≈ " + cph.toFixed(1) + " c");
+      }
+    }
+    const bad = r.advice.length > 0;
+    r.status = !bad ? "ok" : (fOff || (r.errT !== undefined && Math.abs(r.errT) > 2 * tolC)) ? "bad" : "warn";
+  }
+
+  return { LAYOUTS: LAYOUTS, ASIAN_KEYS: ASIAN_KEYS, RICHTER_KEYS: RICHTER_KEYS, MISSIN: MISSIN,
+           SCHEMES: SCHEMES, notes: notes, hz: hz, cents: cents, noteName: noteName, parseNote: parseNote,
+           beatOf: beatOf, centsOfBeat: centsOfBeat, targetCents: targetCents, anchorCents: anchorCents,
+           fitPower: fitPower, describeFit: describeFit, analyseMap: analyseMap, med: med };
+})();
+if (typeof module !== "undefined") module.exports = Model;
+
+'use strict';
+// ------------------------------------------------------------------ app
+const App = (function () {
+  const $ = function (s, el) { return (el || document).querySelector(s); };
+  const $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+  const esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); };
+  const M = Model;
+  const STORE = "tremolotuner.v1";
+  const TEST = /[?&]test\b/.test(location.search);
+
+  // ---------------------------------------------------------------- state
+  const DEFAULT_SETUP = {
+    layout: "asian24", keyMidi: 60, octave: 0, a4: 443, foundation: "auto", rowCfg: "sharp",
+    scheme: { id: "match", params: {} }, advice: "relative", tolC: 3, tolB: 0.3,
+    customBlow: "C4 E4 G4 C5 E5 G5 C6 E6 G6 C7", customDraw: "D4 F4 A4 B4 D5 F5 A5 B5 D6 F6",
+    gateDb: -50, order: "hole", soloRow: "bottom",
+  };
+  const SCHEME_DEFAULTS = {
+    missin: { level: 2 }, cents: { cents: 12 }, beat: { beat: 4 }, power: { b0: 4, p: 0.68 },
+    ends: { bLo: 2, bHi: 9 }, accordion: { cA4: 12 }, echo: {}, anchors: { anchors: [18, 15, 12, 9.75, 7.5] }, match: {},
+  };
+  let store = loadStore();
+  function loadStore() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(STORE) || "null"); } catch (e) { s = null; }
+    if (!s || !s.harps) s = { current: "My harp", harps: {} };
+    if (!s.harps[s.current]) s.harps[s.current] = { setup: JSON.parse(JSON.stringify(DEFAULT_SETUP)), map: {} };
+    return s;
+  }
+  function save() { if (!TEST) try { localStorage.setItem(STORE, JSON.stringify(store)); } catch (e) { /* full */ } }
+  function harp() { return store.harps[store.current]; }
+  function setup() { return harp().setup; }
+  function mapData() { return harp().map; }
+
+  // ---------------------------------------------------------------- analysis worker
+  // DSP.analyse runs in a Worker built from the page's own DSP source, so the
+  // page stays responsive; if the browser refuses, it runs on the main thread.
+  const Work = {
+    w: null, ready: false, proven: false, busy: 0, id: 0, cbs: {}, restarts: 0,
+    init: function () {
+      if (typeof DSP_SRC === "undefined" || !window.Worker || !window.Blob) return;
+      const self = this;
+      try {
+        const src = DSP_SRC + "\nonmessage=function(e){var d=e.data;if(d.ping){postMessage({pong:1});return}var r=null;try{r=DSP.analyse(d.x,0,d.x.length,d.sr,d.f0,d.opts)}catch(err){r=null}postMessage({id:d.id,r:r})};";
+        this.w = new Worker(URL.createObjectURL(new Blob([src], { type: "application/javascript" })));
+        this.w.onmessage = function (e) {
+          if (e.data.pong) { self.ready = true; return; }
+          const c = self.cbs[e.data.id];
+          if (!c) return;
+          clearTimeout(c.timer); delete self.cbs[e.data.id]; self.busy = Object.keys(self.cbs).length;
+          self.proven = true;
+          c.cb(e.data.r);
+        };
+        this.w.onerror = function () { self.fail(false); };
+        this.w.postMessage({ ping: 1 });
+        // some browsers (pages opened from a file) create the Worker but never run it
+        setTimeout(function () { if (!self.ready) self.fail(true); }, 2000);
+      } catch (e) { this.w = null; }
+    },
+    // final: the Worker never started (do not retry); otherwise restart it
+    fail: function (final) {
+      if (this.w) try { this.w.terminate(); } catch (e) { /* gone */ }
+      this.w = null; this.ready = false;
+      const pend = this.cbs; this.cbs = {}; this.busy = 0;
+      Object.keys(pend).forEach(function (k) { const c = pend[k]; clearTimeout(c.timer); c.cb(DSP.analyse(c.x, 0, c.x.length, c.sr, c.f0, c.opts)); });
+      if (!final && this.restarts < 3) { this.restarts++; this.init(); }
+    },
+    run: function (x, sr, f0, opts, cb) {
+      const self = this;
+      if (!this.w || !this.ready) {
+        this.busy++;
+        setTimeout(function () { const r = DSP.analyse(x, 0, x.length, sr, f0, opts); self.busy = Math.max(0, self.busy - 1); cb(r); }, 0);
+        return;
+      }
+      const id = ++this.id;
+      // until the Worker has returned one analysis, give it only 3 s and drop
+      // it for good if it misses; after that allow 15 s and restart on a miss
+      const proven = this.proven;
+      this.cbs[id] = { cb: cb, x: x, sr: sr, f0: f0, opts: opts,
+                       timer: setTimeout(function () { self.fail(!proven); }, proven ? 15000 : 3000) };
+      this.busy = Object.keys(this.cbs).length;
+      this.w.postMessage({ id: id, x: x, sr: sr, f0: f0, opts: opts });
+    },
+  };
+
+  // ---------------------------------------------------------------- audio
+  const Audio_ = {
+    ctx: null, sr: 48000, ring: null, size: 0, n: 0, gaps: [], listeners: [], running: false,
+    init: function (sr) {
+      this.sr = sr; this.size = Math.round(sr * 10); this.ring = new Float32Array(this.size);
+      this.n = 0; this.gaps = [];
+    },
+    push: function (start, data) {
+      if (start !== this.n) { this.gaps.push(Math.max(start, this.n)); if (start > this.n) this.n = start; }
+      // a run of exact zeros inside the input is a dropout, not silence
+      let run = 0;
+      for (let i = 0; i < data.length; i++) {
+        if (data[i] === 0) { if (++run === 64) this.gaps.push(this.n + i); } else run = 0;
+      }
+      for (let i = 0; i < data.length; i++) this.ring[(this.n + i) % this.size] = data[i];
+      this.n += data.length;
+      while (this.gaps.length && this.gaps[0] < this.n - this.size) this.gaps.shift();
+      for (const f of this.listeners) f();
+    },
+    // samples [a, b) as Float64Array (absolute indices), or null if a gap is inside
+    get: function (a, b) {
+      if (a < 0 || a < this.n - this.size + 1 || b > this.n) return null;
+      for (const g of this.gaps) if (g > a && g < b) return null;
+      const out = new Float64Array(b - a);
+      for (let i = a; i < b; i++) out[i - a] = this.ring[i % this.size];
+      return out;
+    },
+    start: async function () {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      let ctx = new AC();
+      ctx.resume();                      // Safari: resume inside the click, before any await
+      const c = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 };
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: c });
+      this.stream = stream;
+      const tr = stream.getAudioTracks()[0];
+      const st = tr && tr.getSettings ? tr.getSettings() : {};
+      const warn = [];
+      if (st.autoGainControl) warn.push("automatic gain control is still on");
+      if (st.noiseSuppression) warn.push("noise suppression is still on");
+      if (st.echoCancellation) warn.push("echo cancellation is still on");
+      if (st.autoGainControl === undefined) warn.push("the browser does not say whether automatic gain control is off");
+      this.warn = warn;
+      let src;
+      try { src = ctx.createMediaStreamSource(stream); }
+      catch (e) {                        // Firefox: the context must match the microphone's rate
+        ctx.close();
+        if (!st.sampleRate) throw new Error("the browser would not connect the microphone (its sample rate is unknown); try another browser");
+        ctx = new AC({ sampleRate: st.sampleRate });
+        src = ctx.createMediaStreamSource(stream);
+      }
+      this.ctx = ctx;
+      this.init(ctx.sampleRate);
+      const self = this;
+      let ok = false;
+      if (ctx.audioWorklet && window.Blob && window.URL) {
+        try {
+          const code = "class Cap extends AudioWorkletProcessor{constructor(){super();this.n=0;this.b=new Float32Array(2048);this.i=0}" +
+            "process(ins){const ch=ins[0]&&ins[0][0];const L=ch?ch.length:128;for(let j=0;j<L;j++){this.b[this.i++]=ch?ch[j]:0;" +
+            "if(this.i===2048){this.port.postMessage({n:this.n,d:this.b.slice(0)});this.n+=2048;this.i=0}}return true}}" +
+            "registerProcessor('tt-cap',Cap);";
+          const url = URL.createObjectURL(new Blob([code], { type: "application/javascript" }));
+          await ctx.audioWorklet.addModule(url);
+          const node = new AudioWorkletNode(ctx, "tt-cap", { numberOfInputs: 1, numberOfOutputs: 0 });
+          node.port.onmessage = function (e) { self.push(e.data.n, e.data.d); };
+          src.connect(node);
+          this.node = node; ok = true; this.kind = "AudioWorklet";
+        } catch (e) { ok = false; }
+      }
+      if (!ok) {
+        const sp = ctx.createScriptProcessor(4096, 1, 1);
+        let n = 0;
+        sp.onaudioprocess = function (e) { const d = e.inputBuffer.getChannelData(0); self.push(n, Float32Array.from(d)); n += d.length; };
+        src.connect(sp); sp.connect(ctx.destination);
+        this.node = sp; this.kind = "ScriptProcessor";
+      }
+      if (ctx.state === "suspended") await ctx.resume();
+      this.running = true;
+    },
+    stop: function () {
+      if (this.stream) this.stream.getTracks().forEach(function (t) { t.stop(); });
+      if (this.ctx) this.ctx.close();
+      this.running = false; this.ctx = null;
+    },
+  };
+
+  // ---------------------------------------------------------------- live
+  // rough pitch and level every block; steady detection on sample time
+  const Live = {
+    hist: [], lastN: 0, level: -120, peak: 0, f: null,
+    tick: function () {
+      const A = Audio_, W = 4096;
+      if (A.n - this.lastN < 2048 || A.n < W) return;
+      this.lastN = A.n;
+      const x = A.get(A.n - W, A.n);
+      if (!x) { this.hist.push({ n: A.n, f: null, db: -120, gap: true }); return; }
+      if (Tone.sounding()) {             // our own reference tone: never a reading or a capture
+        this.f = null; this.hist.push({ n: A.n, f: null, db: -120, tone: true });
+        drawMeter(); return;
+      }
+      let s = 0, pk = 0;
+      for (let i = W - 2048; i < W; i++) { s += x[i] * x[i]; pk = Math.max(pk, Math.abs(x[i])); }
+      this.level = 10 * Math.log10(s / 2048 + 1e-20);
+      this.peak = pk;
+      const xf = Float32Array.from(x);
+      const rng = pitchRange();
+      const r = this.level > setup().gateDb ? Pitch.detect(xf, A.sr, rng[0], rng[1], 0.9) : null;
+      this.f = r && r.clarity > 0.8 ? r.f : null;
+      this.hist.push({ n: A.n, f: this.f, db: this.level });
+      while (this.hist.length && this.hist[0].n < A.n - A.sr * 6) this.hist.shift();
+      if (Wizard.active && !Tone.recent()) Wizard.onTick();
+      if (Tune.active && !Tone.recent()) Tune.onTick();
+      if (Check.active) Check.onTick();
+      drawMeter();
+    },
+  };
+  Audio_.listeners.push(function () { Live.tick(); });
+
+  // the rough pitch search range: the harp's notes with some margin
+  let rangeKey = null, rangeVal = [60, 4200];
+  function pitchRange() {
+    if (Check.active) return [55, 4500];
+    const st = setup(), key = JSON.stringify([st.layout, st.keyMidi, st.octave, st.a4, st.customBlow, st.customDraw]);
+    if (key !== rangeKey) {
+      const ms = M.notes(st).map(function (n) { return n.m; });
+      rangeVal = ms.length ? [Math.max(50, M.hz(Math.min.apply(null, ms), st.a4) * 0.7), Math.min(5000, M.hz(Math.max.apply(null, ms), st.a4) * 1.5)] : [60, 4200];
+      rangeKey = key;
+    }
+    return rangeVal;
+  }
+  // fold a rough frequency into the octave of the expected note
+  function foldCents(f, fNom) {
+    let c = M.cents(f, fNom);
+    if (Math.abs(c - 1200) < 100) c -= 1200;
+    if (Math.abs(c + 1200) < 100) c += 1200;
+    return c;
+  }
+
+  // ---------------------------------------------------------------- wizard
+  const Wizard = {
+    active: false, pass: 1, seq: [], pos: 0, armed: false, quietSince: null, busy: false, last: null,
+    start: function (pass) {
+      const ns = M.notes(setup());
+      this.pass = pass;
+      let seq = ns.slice();
+      if (setup().order === "pitch") seq.sort(function (a, b) { return a.m - b.m || a.i - b.i; });
+      if (pass === 3) {
+        const A = analysis();
+        const bad = {};
+        A.rows.forEach(function (r) { if (r.status !== "ok" || r.flags.length) bad[r.n.i] = 1; });
+        seq = seq.filter(function (n) { return bad[n.i]; });
+      }
+      this.seq = seq; this.pos = 0; this.active = seq.length > 0; this.armed = false; this.quietSince = null; this.armedAt = null;
+      this.last = null;
+      renderWizard();
+    },
+    cur: function () { return this.seq[this.pos]; },
+    mode: function () { return this.pass === 2 ? "row" : "both"; },
+    need: function (n) {             // seconds of steady sound to analyse
+      if (this.mode() === "row") return 1.5;
+      return n.m < 62 ? 3.0 : 2.5;
+    },
+    onTick: function () {
+      if (this.busy || !this.active) return;
+      const n = this.cur(), A = Audio_, st = setup();
+      const fNom = M.hz(n.m, st.a4);
+      // wait for a breath between notes
+      if (!this.armed) {
+        if (Live.level < st.gateDb) {
+          if (this.quietSince === null) this.quietSince = A.n;
+          if (A.n - this.quietSince > A.sr * 0.15) { this.armed = true; this.armedAt = A.n; }
+        } else this.quietSince = null;
+        setProgress(0, this.armed ? "" : "breathe — stop the note to go on");
+        return;
+      }
+      const need = this.need(n), H = Live.hist;
+      // contiguous valid frames ending now
+      let k = H.length - 1, cs = [];
+      while (k >= 0) {
+        const h = H[k];
+        if (h.gap || h.f === null || h.db < st.gateDb) break;
+        const c = foldCents(h.f, fNom);
+        if (c < -50 || c > 80) break;
+        cs.push(c);
+        if (h.n <= A.n - (need + 0.2) * A.sr) break;
+        k--;
+      }
+      const span = k >= 0 && H[k] ? (A.n - H[Math.max(0, k)].n) / A.sr : 0;
+      const spread = cs.length ? Math.max.apply(null, cs) - Math.min.apply(null, cs) : 99;
+      const frac = Math.min(1, span / need);
+      let msg = "";
+      if (Live.f !== null && cs.length === 0) {
+        const c = foldCents(Live.f, fNom);
+        msg = "hearing " + M.noteName(69 + 12 * Math.log2(Live.f / st.a4)) + " — waiting for " + n.name + (Math.abs(c) < 300 ? (c > 0 ? " (you are sharp)" : " (you are flat)") : "");
+      }
+      if (spread > 10 && cs.length > 4) msg = "hold it steadier";
+      if (!msg && this.armedAt !== null && (A.n - this.armedAt) / A.sr > 20) msg = "Having trouble? Check the key and octave in Setup, or Skip this note.";
+      setProgress(Math.min(1, span / (need + 0.15)), msg);
+      if (span >= need + 0.15 && spread <= 10) this.capture(n, need);
+    },
+    capture: function (n, need) {
+      const A = Audio_, b = A.n, a = b - Math.round(need * A.sr);
+      const x = A.get(a, b);
+      if (!x) return;
+      this.busy = true;
+      const fs = Live.hist.filter(function (h) { return h.n > a && h.f; }).map(function (h) { return h.f; });
+      const f0 = M.med(fs);
+      const self = this, mode = this.mode(), soloRow = setup().soloRow;
+      setProgress(1, "analysing…");
+      Work.run(x, A.sr, f0, { deltaMax: 25 }, function (r) {
+        self.busy = false;
+        if (!r) { setProgress(0, "could not read that — try again"); self.armed = false; return; }
+        const e = mapData()[n.i] || (mapData()[n.i] = {});
+        // one row alone but both reeds heard: keep the louder (the played row)
+        if (mode === "row" && r.pair && !r.pair.envOnly && r.pair.louder) r.single.f = r.pair.louder === "lo" ? r.pair.lo : r.pair.hi;
+        const keep = slim(r);
+        if (mode === "row") { e.row = keep; e.rowName = soloRow; }
+        else e.both = keep;
+        save();
+        self.last = { n: n, r: keep, mode: mode };
+        // advance only if the player has not moved on (Skip/Back) meanwhile
+        if (self.active && self.cur() === n) {
+          self.armed = false; self.quietSince = null;
+          self.pos++;
+          if (self.pos >= self.seq.length) { self.active = false; showTab("results"); }
+        }
+        renderWizard(); renderDiagram();
+      });
+    },
+    skip: function () { this.pos++; if (this.pos >= this.seq.length) this.active = false; this.armed = false; renderWizard(); },
+    back: function () { if (this.pos > 0) this.pos--; this.armed = false; renderWizard(); },
+  };
+  // keep only what the analysis needs (and small numbers for storage)
+  function slim(r) {
+    const rd = function (v, d) { return v === null || v === undefined ? v : Math.round(v * Math.pow(10, d)) / Math.pow(10, d); };
+    return {
+      single: { f: rd(r.single.f, 4) }, drift: rd(r.drift, 2), driftRange: rd(r.driftRange, 2), leakDb: rd(r.leakDb, 1), levelDb: rd(r.levelDb, 1),
+      mod: rd(r.mod, 3),
+      pair: r.pair ? { lo: rd(r.pair.lo, 4), hi: rd(r.pair.hi, 4), delta: rd(r.pair.delta, 4), r: rd(r.pair.r, 1),
+                       louder: r.pair.louder, envOnly: !!r.pair.envOnly,
+                       moving: r.pair.moving ? [rd(r.pair.moving[0], 3), rd(r.pair.moving[1], 3)] : null } : null,
+      env: r.env ? { delta: rd(r.env.delta, 4), depth: rd(r.env.depth, 3) } : null,
+      t: Date.now(),
+    };
+  }
+
+  // ---------------------------------------------------------------- recording
+  // Measure a pass from an audio file: the notes in the wizard's order, with a
+  // breath between them. The recording is split at the breaths, each piece is
+  // matched to the next expected note (a note left out is skipped), and each
+  // is analysed as a live capture would be.
+  const Rec = {
+    busy: false,
+    decode: function (file, done, fail) {
+      const rd = new FileReader();
+      rd.onerror = function () { fail("could not read the file"); };
+      rd.onload = function () {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) { fail("this browser cannot decode audio"); return; }
+        const ctx = new AC();
+        const ok = function (buf) {
+          const n = buf.length, x = new Float64Array(n), ch = buf.numberOfChannels;
+          for (let c = 0; c < ch; c++) { const d = buf.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / ch; }
+          try { ctx.close(); } catch (e) { /* ignore */ }
+          done(x, buf.sampleRate);
+        };
+        const bad_ = function () { try { ctx.close(); } catch (e) { /* ignore */ } fail("the file is not an audio format this browser can decode"); };
+        const pr = ctx.decodeAudioData(rd.result, ok, bad_);       // callback form for older Safari
+        if (pr && pr.catch) pr.catch(function () { /* handled by bad_ */ });
+      };
+      rd.readAsArrayBuffer(file);
+    },
+    // note pieces: [{a, b}] sample ranges, split at breaths
+    segments: function (x, sr) {
+      const F = Math.round(sr * 0.02), nf = Math.floor(x.length / F), db = new Float64Array(nf);
+      for (let k = 0; k < nf; k++) {
+        let e = 0;
+        for (let i = k * F; i < (k + 1) * F; i++) e += x[i] * x[i];
+        db[k] = 10 * Math.log10(e / F + 1e-20);
+      }
+      const sorted = Array.prototype.slice.call(db).sort(function (p_, q) { return p_ - q; });
+      const floor = sorted[Math.floor(0.1 * nf)] || -100, peak = sorted[Math.floor(0.98 * nf)] || -20;
+      const thr = Math.max(floor + 12, peak - 35);
+      const segs = [];
+      let start = -1, lastOn = -1;
+      for (let k = 0; k <= nf; k++) {
+        const on = k < nf && db[k] > thr;
+        if (on) { if (start < 0) start = k; lastOn = k; }
+        else if (start >= 0 && (k - lastOn) * 0.02 > 0.12) {     // a gap longer than 0.12 s ends the note
+          segs.push({ a: start * F, b: (lastOn + 1) * F });
+          start = -1;
+        }
+      }
+      return segs.filter(function (g) { return (g.b - g.a) / sr >= 0.8; });
+    },
+    roughPitch: function (x, sr, a, b) {
+      const W = 4096, rng = pitchRange(), fs = [];
+      for (let q = 1; q <= 7; q++) {
+        const c = Math.round(a + (b - a) * q / 8) - W / 2;
+        if (c < a || c + W > b) continue;
+        const r = Pitch.detect(Float32Array.from(x.subarray(c, c + W)), sr, rng[0], rng[1], 0.9);
+        if (r && r.clarity > 0.8) fs.push(r.f);
+      }
+      return fs.length >= 3 ? M.med(fs) : null;
+    },
+    // analyse a whole recording for a pass (1 = both rows, 2 = one row alone)
+    run: function (x, sr, pass, startPos, report, finished) {
+      const st = setup();
+      let seq = M.notes(st);
+      if (st.order === "pitch") seq = seq.slice().sort(function (p_, q) { return p_.m - q.m || p_.i - q.i; });
+      seq = seq.slice(startPos || 0);
+      const segs = this.segments(x, sr), out = [], self = this;
+      let j = 0, k = 0;
+      self.busy = true;
+      const next = function () {
+        if (k >= segs.length || j >= seq.length) {
+          self.busy = false;
+          for (; k < segs.length; k++) out.push({ seg: segs[k], note: null, why: "more notes than expected" });
+          finished(out, seq.slice(j));
+          return;
+        }
+        const g = segs[k++], f = self.roughPitch(x, sr, g.a, g.b);
+        if (f === null) { out.push({ seg: g, note: null, why: "no clear pitch" }); return next(); }
+        // the next expected note, or one or two further on if notes were left out
+        let hit = -1;
+        for (let d = 0; d < 3 && j + d < seq.length; d++) {
+          const c = foldCents(f, M.hz(seq[j + d].m, st.a4));
+          if (c > -80 && c < 100) { hit = j + d; break; }
+        }
+        if (hit < 0) { out.push({ seg: g, note: null, f: f, why: "not the expected note" }); return next(); }
+        for (let sk = j; sk < hit; sk++) out.push({ seg: null, note: seq[sk], why: "not found in the recording" });
+        const n = seq[hit];
+        j = hit + 1;
+        // the steadiest part: skip the attack and the release
+        const need = pass === 2 ? 1.5 : n.m < 62 ? 3.0 : 2.5;
+        const a0 = g.a + Math.round(0.25 * sr), b0 = g.b - Math.round(0.1 * sr);
+        let a1 = a0, b1 = b0;
+        if ((b0 - a0) / sr > need) { const mid = (a0 + b0) >> 1, h = Math.round(need * sr / 2); a1 = mid - h; b1 = mid + h; }
+        const short = (b1 - a1) / sr < need - 0.05;
+        if ((b1 - a1) / sr < (pass === 2 ? 0.8 : 1.0)) { out.push({ seg: g, note: n, why: "too short to measure" }); return next(); }
+        report("analysing " + n.label + " " + n.name + " (" + (out.length + 1) + ")…");
+        Work.run(x.slice(a1, b1), sr, f, { deltaMax: 25 }, function (r) {
+          if (!r) { out.push({ seg: g, note: n, why: "could not read" }); return next(); }
+          if (pass === 2 && r.pair && !r.pair.envOnly && r.pair.louder) r.single.f = r.pair.louder === "lo" ? r.pair.lo : r.pair.hi;
+          const e = mapData()[n.i] || (mapData()[n.i] = {}), keep = slim(r);
+          if (pass === 2) { e.row = keep; e.rowName = st.soloRow; } else e.both = keep;
+          out.push({ seg: g, note: n, r: keep, short: short });
+          next();
+        });
+      };
+      next();
+    },
+  };
+  function recReport(out, missing, pass) {
+    const sr = Audio_.sr || 48000;
+    const lines = out.map(function (o) {
+      const t = o.seg ? " at " + (o.seg.a / o.srate).toFixed(1) + " s" : "";
+      if (!o.note) return "<li class='warn'>A sound" + t + (o.f ? " (" + o.f.toFixed(1) + " Hz)" : "") + ": " + esc(o.why) + ", ignored</li>";
+      if (!o.r) return "<li class='warn'>" + esc(o.note.label + " " + o.note.name) + ": " + esc(o.why) + "</li>";
+      const r = o.r;
+      let txt = esc(o.note.label + " " + o.note.name) + t + ": ";
+      if (pass === 2) txt += r.single.f.toFixed(2) + " Hz" + (r.leakDb > -26 ? " (other row leaking)" : "");
+      else if (r.pair && !r.pair.envOnly) txt += r.pair.lo.toFixed(2) + " and " + r.pair.hi.toFixed(2) + " Hz, beat " + r.pair.delta.toFixed(2) + " Hz";
+      else if (r.pair) txt += "beat " + r.pair.delta.toFixed(2) + " Hz (reeds not separated)";
+      else txt += "no beat found";
+      if (o.short) txt += " — a short note, less certain";
+      return "<li>" + txt + "</li>";
+    });
+    const measured = out.filter(function (o) { return o.r; }).length;
+    let h = "<p><b>" + measured + " notes measured from the recording.</b> " +
+      (missing.length ? missing.length + " expected notes were not reached: " + esc(missing.map(function (n) { return n.label + " " + n.name; }).join(", ")) + "." : "") + "</p>";
+    h += "<ol class='reclist'>" + lines.join("") + "</ol>";
+    return h;
+  }
+  function bindRec() {
+    $("#rec-file").addEventListener("change", function (e) {
+      const f = e.target.files[0];
+      if (!f || Rec.busy) return;
+      const pass = +$("#rec-pass").value, start = +$("#rec-start").value || 0;
+      $("#rec-out").innerHTML = "<p class='muted'>Reading " + esc(f.name) + "…</p>";
+      Rec.decode(f, function (x, sr) {
+        Rec.run(x, sr, pass, start, function (msg) { $("#rec-out").innerHTML = "<p class='muted'>" + esc(msg) + "</p>"; },
+          function (out, missing) {
+            out.forEach(function (o) { o.srate = sr; });
+            save();
+            $("#rec-out").innerHTML = recReport(out, missing, pass);
+            renderWizard(); renderDiagram();
+          });
+      }, function (msg) { $("#rec-out").innerHTML = "<p class='warn'>" + esc(msg) + ".</p>"; });
+      e.target.value = "";
+    });
+  }
+  function renderRecStart() {
+    const st = setup();
+    let seq = M.notes(st);
+    if (st.order === "pitch") seq = seq.slice().sort(function (p_, q) { return p_.m - q.m || p_.i - q.i; });
+    const el = $("#rec-start");
+    if (el) el.innerHTML = seq.map(function (n, k) { return '<option value="' + k + '">' + esc(n.label + " " + n.breath + " · " + n.name) + "</option>"; }).join("");
+  }
+
+  // ---------------------------------------------------------------- quick check
+  // like the practice page's tuner: the note heard, its hole, and whether the
+  // notes played so far fit the layout, key and octave chosen in Setup
+  const Check = {
+    active: false, run: { m: null, k: 0, cs: [] }, events: [], lastVoicedN: 0, lastNote: null, f: null, c: 0, m: null,
+    reset: function () { this.run = { m: null, k: 0, cs: [] }; this.events = []; this.lastNote = null; this.f = null; this.m = null; renderCheck(); },
+    onTick: function () {
+      const A = Audio_, f = Live.f, st = setup();
+      if (!f) {
+        if (A.n - this.lastVoicedN > A.sr * 0.25) { this.run = { m: null, k: 0, cs: [] }; this.lastNote = null; this.f = null; this.m = null; }
+        renderCheck(); return;
+      }
+      this.lastVoicedN = A.n;
+      const mf = 69 + 12 * Math.log2(f / st.a4), m = Math.round(mf), c = (mf - m) * 100;
+      if (m !== this.run.m) this.run = { m: m, k: 0, cs: [] };
+      this.run.k++; this.run.cs.push(c);
+      if (this.run.cs.length > 6) this.run.cs.shift();
+      this.f = f; this.m = m; this.c = M.med(this.run.cs);
+      if (this.run.k === 4 && this.lastNote !== m) {           // a new note, held long enough
+        this.lastNote = m;
+        this.events.push({ m: m, c: this.c });
+        if (this.events.length > 24) this.events.shift();
+      }
+      renderCheck();
+    },
+    // which hole (if any) a MIDI note is on, for a setup
+    hole: function (m, stp) { return M.notes(stp || setup()).filter(function (n) { return n.m === m; })[0] || null; },
+    // the settings (same layout) that fit the notes heard best
+    best: function () {
+      const st = setup(), L = M.LAYOUTS[st.layout], ev = this.events;
+      const keys = L.kind === "asian" ? M.ASIAN_KEYS : L.kind === "richter" ? M.RICHTER_KEYS : [[null, st.keyMidi]];
+      const score = function (stp) { const set = {}; M.notes(stp).forEach(function (n) { set[n.m] = 1; }); return ev.filter(function (e) { return set[e.m]; }).length; };
+      const cur = score(st);
+      let top = null, topS = -1, ties = 0, own = null, alsoOct = false;
+      keys.forEach(function (k) {
+        [-1, 0, 1].forEach(function (o) {
+          const stp = Object.assign({}, st, { keyMidi: k[1], octave: o });
+          const sc = score(stp);
+          if (sc > topS) { top = { key: k, octave: o, s: sc }; topS = sc; ties = 1; }
+          else if (sc === topS) ties++;
+          if (k[1] === st.keyMidi && (!own || sc > own.s || (sc === own.s && Math.abs(o) < Math.abs(own.octave)))) own = { key: k, octave: o, s: sc };
+          if (k[1] === st.keyMidi && o !== st.octave && sc === cur) alsoOct = true;
+        });
+      });
+      // several settings fit as well: if one of them is this key at another
+      // octave, that is the likely mistake
+      if (ties > 1 && own && own.s === topS && own.octave !== st.octave) { top = own; ties = 1; }
+      return { cur: cur, top: top, ties: ties, n: ev.length, alsoOct: alsoOct };
+    },
+  };
+  function renderCheck() {
+    if (!Check.active) return;
+    const st = setup(), noteEl = $("#q-note");
+    if (!noteEl) return;
+    if (Check.f && Check.m !== null) {
+      const h = Check.hole(Check.m);
+      noteEl.textContent = M.noteName(Check.m, [1, 3, 6, 8, 10].indexOf(((st.keyMidi % 12) + 12) % 12) >= 0);
+      noteEl.classList.toggle("off", !h);
+      let where = "";
+      if (h) where = "hole " + h.label + " " + h.breath;
+      else if (Check.hole(Check.m - 12)) where = "an octave above hole " + Check.hole(Check.m - 12).label + " in these settings";
+      else if (Check.hole(Check.m + 12)) where = "an octave below hole " + Check.hole(Check.m + 12).label + " in these settings";
+      else where = "not a note of this harp as set up";
+      $("#q-hole").textContent = where;
+      $("#q-needle").style.left = (50 + Math.max(-50, Math.min(50, Check.c))).toFixed(1) + "%";
+      $("#q-line").textContent = Check.f.toFixed(1) + " Hz · " + (Check.c >= 0 ? "+" : "") + Check.c.toFixed(0) + " cents from " +
+        M.noteName(Check.m) + " at A4 = " + st.a4 + " Hz";
+    } else {
+      noteEl.textContent = "–"; noteEl.classList.remove("off");
+      $("#q-hole").textContent = Audio_.running || TEST ? "play a single hole" : "start the microphone (top right)";
+      $("#q-line").textContent = "";
+      $("#q-needle").style.left = "50%";
+    }
+    // the holes heard, on the picture
+    const seen = {};
+    Check.events.forEach(function (e) { const h = Check.hole(e.m); if (h) seen[h.i] = 1; });
+    const curH = Check.f && Check.m !== null ? Check.hole(Check.m) : null;
+    $$("#diagram .cell").forEach(function (g) {
+      const i = +g.dataset.i;
+      g.classList.toggle("seen", !!seen[i]);
+      g.classList.toggle("heard", !!curH && curH.i === i);
+    });
+    // the verdict
+    const v = $("#q-verdict"), b = Check.best(), total = M.notes(st).length, nSeen = Object.keys(seen).length;
+    let h = "", cls = "";
+    const keyName = function (k) { return k && k[0] ? k[0] : ""; };
+    const octName = function (o) { return o === 0 ? "none" : o > 0 ? "one octave up" : "one octave down"; };
+    if (b.n === 0) h = "No notes yet.";
+    else if (b.n < 3) h = "Heard " + b.n + " note" + (b.n > 1 ? "s" : "") + ". Play a few more holes, one at a time, low and high.";
+    else if (b.cur === b.n) {
+      cls = "good";
+      h = "<b>These settings fit.</b> All " + b.n + " notes you played are where the settings expect them (" + nSeen + " of " + total + " holes heard). " +
+        (b.alsoOct ? "Play the lowest holes too: so far the notes would also fit with a different octave shift." : "You can go on to Map the harp.");
+    } else if (b.top && b.top.s > b.cur && b.ties === 1) {
+      cls = "fix";
+      const same = b.top.key[1] === st.keyMidi;
+      h = "<b>" + (b.n - b.cur) + " of " + b.n + " notes don't fit these settings.</b> They fit better with " +
+        (same ? "<b>Octave shift: " + octName(b.top.octave) + "</b>" : "<b>Key: " + esc(keyName(b.top.key)) + "</b>" + (b.top.octave !== st.octave ? " and <b>Octave shift: " + octName(b.top.octave) + "</b>" : "")) +
+        '. <button id="q-apply">Use these settings</button>';
+    } else if (b.cur < b.n) {
+      cls = "fix";
+      h = "<b>" + (b.n - b.cur) + " of " + b.n + " notes don't fit these settings.</b> Play a few more holes to narrow it down: the lowest holes tell the key and octave best. " +
+        "A note that doesn't fit can also be a reed that is badly out of tune, or two holes sounding at once.";
+    }
+    v.className = "qverdict " + cls;
+    v.innerHTML = h;
+    const ap = $("#q-apply");
+    if (ap) ap.onclick = function () {
+      st.keyMidi = b.top.key[1]; st.octave = b.top.octave; save(); renderSetup(); renderDiagram(); renderCheck();
+    };
+  }
+
+  // ---------------------------------------------------------------- reference tones
+  // click a hole: its foundation target, or the pair at the target beat
+  const Tone = {
+    ctx: null, nodes: [], until: -1e9, last: null,
+    now: function () { return (window.performance && performance.now) ? performance.now() : Date.now(); },
+    sounding: function () { return this.now() < this.until + 250; },
+    recent: function () { return this.now() < this.until + 3500; },    // keep it out of captures
+    freqs: function (i) {
+      const A = analysis(), r = A.rows.filter(function (x) { return x.n.i === i; })[0];
+      if (!r) return null;
+      const f = r.fNomRef, c = r.cTarget, cfg = setup().rowCfg;
+      const pair = cfg === "flat" ? [f, f * Math.pow(2, -c / 1200)] : cfg === "split" ? [f * Math.pow(2, -c / 2400), f * Math.pow(2, c / 2400)] : [f, f * Math.pow(2, c / 1200)];
+      return { r: r, f: f, pair: pair, beat: Math.abs(pair[1] - pair[0]), ref: f / Math.pow(2, (r.n.m - 69) / 12), fitted: setup().advice !== "absolute" && A.refDev !== 0 };
+    },
+    play: function (i) {
+      const q = this.freqs(i);
+      if (!q) return;
+      const mode = ($("#tone-mode") || {}).value || "f";
+      const fs = mode === "pair" ? q.pair : [q.f], dur = mode === "pair" ? 4 : 2;
+      this.stop();
+      this.last = { i: i, fs: fs, dur: dur };
+      this.until = this.now() + dur * 1000;
+      const n = q.r.n;
+      $("#tone-info").textContent = "Hole " + n.label + " " + n.breath + " · " + n.name + ": " + fs.map(function (x) { return x.toFixed(2); }).join(" + ") + " Hz" +
+        (mode === "pair" ? ", beat " + q.beat.toFixed(2) + " Hz (" + schemeName() + ")" : "") +
+        " · A4 = " + q.ref.toFixed(1) + " Hz" + (q.fitted ? " (this harp's own pitch)" : "");
+      $$("#diagram .cell").forEach(function (g) { g.classList.toggle("playing", +g.dataset.i === i); });
+      const self = this;
+      clearTimeout(this.timer);
+      this.timer = setTimeout(function () { $$("#diagram .cell.playing").forEach(function (g) { g.classList.remove("playing"); }); }, dur * 1000);
+      if (TEST) return;                  // headless: no sound, the frequencies are checked instead
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!this.ctx) this.ctx = new AC();
+      const ctx = this.ctx;
+      if (ctx.state === "suspended") ctx.resume();
+      const t0 = ctx.currentTime + 0.02;
+      const out = ctx.createGain(), lp = ctx.createBiquadFilter(), env = ctx.createGain();
+      out.gain.value = 0.16; lp.type = "lowpass"; lp.frequency.value = 2600;
+      env.gain.setValueAtTime(0, t0); env.gain.linearRampToValueAtTime(1, t0 + 0.04);
+      env.gain.setValueAtTime(1, t0 + dur - 0.15); env.gain.linearRampToValueAtTime(0, t0 + dur);
+      env.connect(lp); lp.connect(out); out.connect(ctx.destination);
+      this.nodes = [out];
+      fs.forEach(function (f) {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = "sawtooth"; o.frequency.value = f; g.gain.value = 1 / fs.length;
+        o.connect(g); g.connect(env); o.start(t0); o.stop(t0 + dur + 0.05);
+        self.nodes.push(o);
+      });
+    },
+    stop: function () {
+      this.nodes.forEach(function (x) { try { if (x.stop) x.stop(); x.disconnect(); } catch (e) { /* done */ } });
+      this.nodes = [];
+      if (this.until > this.now()) this.until = this.now();
+      $$("#diagram .cell.playing").forEach(function (g) { g.classList.remove("playing"); });
+    },
+  };
+
+  // ---------------------------------------------------------------- tune
+  const Tune = {
+    active: false, sel: 0, lastN: 0, result: null,
+    onTick: function () {
+      const A = Audio_;
+      if (Work.busy || A.n - this.lastN < A.sr * 0.4 || Live.level < setup().gateDb || !Live.f) return;
+      this.lastN = A.n;
+      const n = M.notes(setup())[this.sel];
+      if (!n) return;
+      const T = n.m < 62 ? 3 : 2.5, a = A.n - Math.round(T * A.sr);
+      const x = A.get(a, A.n);
+      if (!x) return;
+      const fs = Live.hist.filter(function (h) { return h.n > a && h.f; }).map(function (h) { return h.f; });
+      if (fs.length < 5) return;
+      const f0 = M.med(fs);
+      if (Math.abs(foldCents(f0, M.hz(n.m, setup().a4))) > 100) return;
+      const self = this;
+      Work.run(x, A.sr, f0, { deltaMax: 25, K: 4, noDrift: true }, function (r) { self.result = r; renderTune(); });
+    },
+  };
+
+  // ---------------------------------------------------------------- analysis
+  function analysis() { return M.analyseMap(setup(), mapData()); }
+
+  // ---------------------------------------------------------------- UI: tabs
+  function showTab(name) {
+    $$(".tab").forEach(function (t) { t.classList.toggle("on", t.dataset.tab === name); });
+    $$(".pane").forEach(function (p) { p.hidden = p.id !== "pane-" + name; });
+    Tune.active = name === "tune";
+    Check.active = name === "check";
+    if (name === "check") renderCheck();
+    if (name === "results") renderResults();
+    if (name === "tune") renderTune();
+    if (name === "map") renderWizard();
+    renderDiagram();
+  }
+
+  // ---------------------------------------------------------------- UI: setup
+  function renderSetup() {
+    const st = setup(), L = M.LAYOUTS[st.layout];
+    const keys = L.kind === "asian" ? M.ASIAN_KEYS : M.RICHTER_KEYS;
+    if (L.kind !== "custom" && !keys.some(function (k) { return k[1] === st.keyMidi; })) st.keyMidi = 60;
+    const opt = function (v, t, sel) { return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + ">" + esc(t) + "</option>"; };
+    $("#s-harpname").value = store.current;
+    $("#s-saved").innerHTML = Object.keys(store.harps).map(function (k) { return opt(k, k, k === store.current); }).join("");
+    $("#s-layout").innerHTML = Object.keys(M.LAYOUTS).map(function (k) { return opt(k, M.LAYOUTS[k].name, k === st.layout); }).join("");
+    $("#s-key").innerHTML = keys.map(function (k) { return opt(k[1], k[0] + " (key note " + M.noteName(k[1], /♭|b/.test(k[0])) + ")", k[1] === st.keyMidi); }).join("");
+    $("#s-keyrow").hidden = L.kind === "custom";
+    $("#q-layout").innerHTML = $("#s-layout").innerHTML; $("#q-key").innerHTML = $("#s-key").innerHTML;
+    $("#q-layout").value = st.layout; $("#q-key").value = String(st.keyMidi); $("#q-octave").value = st.octave;
+    $("#q-keyrow").hidden = L.kind === "custom";
+    $("#q-a4").textContent = "A4 = " + st.a4 + " Hz (change it in Setup)";
+    $("#s-custom").hidden = L.kind !== "custom";
+    $("#s-blow").value = st.customBlow; $("#s-draw").value = st.customDraw;
+    $("#s-octave").value = st.octave; $("#s-a4").value = st.a4;
+    $("#s-found").value = st.foundation; $("#s-rowcfg").value = st.rowCfg;
+    $("#s-advice").value = st.advice; $("#s-tolc").value = st.tolC; $("#s-tolb").value = st.tolB;
+    $("#s-a4preset").value = "";
+    $("#s-gate").value = st.gateDb; $("#s-order").value = st.order; $("#s-solo").value = st.soloRow;
+    $("#s-scheme").innerHTML = M.SCHEMES.map(function (s) { return opt(s.id, s.name, s.id === st.scheme.id); }).join("");
+    renderSchemeParams();
+    renderNotesPreview();
+    $$(".x-mode").forEach(function (el) { el.value = st.xMode || "pitch"; });
+    $("#s-compare").innerHTML = schemesGraph();
+  }
+  function renderSchemeParams() {
+    const sc = setup().scheme, p = sc.params, box = $("#s-params");
+    const num = function (k, label, step, unit) {
+      return '<label>' + esc(label) + ' <input type="number" step="' + step + '" data-p="' + k + '" value="' + p[k] + '"> ' + (unit || "") + "</label>";
+    };
+    let h = "";
+    if (sc.id === "missin") {
+      h = '<label>Level <select data-p="level">' + M.MISSIN.map(function (l, i) {
+        return '<option value="' + i + '"' + (i === +p.level ? " selected" : "") + ">" + l[0] + " (" + l[1][0] + " c at C4, " + l[1][3] + " c at C7)</option>";
+      }).join("") + "</select></label>";
+    } else if (sc.id === "cents") h = num("cents", "Offset", 0.5, "cents");
+    else if (sc.id === "beat") h = num("beat", "Beat", 0.1, "Hz");
+    else if (sc.id === "power") h = num("b0", "Beat at A4", 0.1, "Hz") + num("p", "Growth p", 0.01, "(0 = fixed beat, 1 = fixed cents; Missin ≈ 0.68)");
+    else if (sc.id === "ends") h = num("bLo", "Beat at the lowest note", 0.1, "Hz") + num("bHi", "at the highest", 0.1, "Hz");
+    else if (sc.id === "accordion") h = num("cA4", "Cents at A4", 0.5, "cents");
+    else if (sc.id === "anchors") h = ["C3", "C4", "C5", "C6", "C7"].map(function (c, i) {
+      return '<label>' + c + ' <input type="number" step="0.25" data-a="' + i + '" value="' + p.anchors[i] + '"> c</label>';
+    }).join("");
+    else if (sc.id === "match") {
+      const A = analysis();
+      h = '<span class="muted">' + (A.fitText ? "This harp: " + esc(A.fitText) + ". Reeds that stray from this curve are flagged." :
+        "Measure the harp first (pass 1); until then Missin's “moderately wet” is used.") + "</span>";
+    } else if (sc.id === "echo") h = '<span class="muted">22⅓ cents at C4, ⅓ cent less each semitone up (at least 2 cents).</span>';
+    box.innerHTML = h;
+  }
+  function renderNotesPreview() {
+    const ns = M.notes(setup());
+    $("#s-preview").textContent = ns.length ? ns.length + " notes: " + ns.map(function (n) { return n.label + " " + n.name; }).join(", ") : "No notes: check the custom lists.";
+  }
+  function bindSetup() {
+    const st = function () { return setup(); };
+    const on = function (id, fn) { $(id).addEventListener("change", function (e) { fn(e.target.value); save(); renderSetup(); renderDiagram(); renderCheck(); }); };
+    on("#s-layout", function (v) { st().layout = v; st().foundation = st().foundation; });
+    on("#s-key", function (v) { st().keyMidi = +v; });
+    on("#s-octave", function (v) { st().octave = +v; });
+    on("#q-layout", function (v) { st().layout = v; });
+    on("#q-key", function (v) { st().keyMidi = +v; });
+    on("#q-octave", function (v) { st().octave = +v; });
+    on("#s-a4preset", function (v) { if (v) st().a4 = +v; });
+    on("#s-a4", function (v) { st().a4 = Math.max(400, Math.min(480, +v || 440)); });
+    on("#s-found", function (v) { st().foundation = v; });
+    on("#s-rowcfg", function (v) { st().rowCfg = v; });
+    on("#s-advice", function (v) { st().advice = v; });
+    on("#s-tolc", function (v) { st().tolC = Math.max(0.5, +v || 3); });
+    on("#s-tolb", function (v) { st().tolB = Math.max(0.05, +v || 0.3); });
+    on("#s-gate", function (v) { st().gateDb = +v; });
+    on("#s-order", function (v) { st().order = v; });
+    on("#s-solo", function (v) { st().soloRow = v; });
+    on("#s-blow", function (v) { st().customBlow = v; });
+    on("#s-draw", function (v) { st().customDraw = v; });
+    on("#s-scheme", function (v) { st().scheme = { id: v, params: JSON.parse(JSON.stringify(SCHEME_DEFAULTS[v] || {})) }; });
+    $$(".x-mode").forEach(function (el) {
+      el.addEventListener("change", function (e) { setup().xMode = e.target.value; save(); renderSetup(); if (!$("#pane-results").hidden) renderResults(); });
+    });
+    $("#s-params").addEventListener("change", function (e) {
+      const p = setup().scheme.params;
+      if (e.target.dataset.p) p[e.target.dataset.p] = +e.target.value;
+      if (e.target.dataset.a !== undefined) p.anchors[+e.target.dataset.a] = +e.target.value;
+      save();
+      $("#s-compare").innerHTML = schemesGraph();
+    });
+    $("#s-saved").addEventListener("change", function (e) { store.current = e.target.value; save(); renderAll(); });
+    $("#s-new").addEventListener("click", function () {
+      let name = "Harp " + (Object.keys(store.harps).length + 1);
+      while (store.harps[name]) name += "′";
+      store.harps[name] = { setup: JSON.parse(JSON.stringify(setup())), map: {} };
+      store.current = name; save(); renderAll();
+    });
+    $("#s-harpname").addEventListener("change", function (e) {
+      const v = e.target.value.trim();
+      if (!v || store.harps[v]) { e.target.value = store.current; return; }
+      store.harps[v] = store.harps[store.current]; delete store.harps[store.current]; store.current = v; save(); renderAll();
+    });
+    $("#s-delete").addEventListener("click", function () {
+      if (Object.keys(store.harps).length < 2) { harp().map = {}; save(); renderAll(); return; }
+      if (!confirm("Delete the saved harp “" + store.current + "” and its measurements?")) return;
+      delete store.harps[store.current]; store.current = Object.keys(store.harps)[0]; save(); renderAll();
+    });
+    $("#s-clear").addEventListener("click", function () {
+      if (!confirm("Clear all measurements of “" + store.current + "”?")) return;
+      harp().map = {}; save(); renderAll();
+    });
+    $("#s-export").addEventListener("click", function () { download(store.current + ".tremolo.json", JSON.stringify(harp(), null, 1), "application/json"); });
+    $("#s-csv").addEventListener("click", function () { download(store.current + ".csv", csv(), "text/csv"); });
+    $("#s-import").addEventListener("change", function (e) {
+      const f = e.target.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = function () {
+        try {
+          const h = JSON.parse(rd.result);
+          if (!h.setup || !h.map) throw new Error("not a tremolo tuner file");
+          let name = f.name.replace(/\.tremolo\.json$|\.json$/, "");
+          while (store.harps[name]) name += "′";
+          store.harps[name] = h; store.current = name; save(); renderAll();
+        } catch (err) { alert("Could not read that file: " + err.message); }
+      };
+      rd.readAsText(f);
+    });
+  }
+  function download(name, text, type) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([text], { type: type }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+  }
+  function csv() {
+    const A = analysis();
+    const head = ["hole", "breath", "note", "target_foundation_hz", "top_hz", "bottom_hz", "foundation_cents", "tremolo_cents_off",
+                  "offset_cents", "target_offset_cents", "beat_hz", "target_beat_hz", "drift_cents", "status", "advice"];
+    const f = function (v, d) { return v === null || v === undefined || isNaN(v) ? "" : (+v).toFixed(d); };
+    const lines = [head.join(",")];
+    A.rows.forEach(function (r) {
+      lines.push([r.n.label, r.n.breath, r.n.name, f(r.fNomRef, 3), f(r.top, 3), f(r.bottom, 3), f(r.errF, 2), f(r.errT, 2),
+                  f(r.cMeas, 2), f(r.cTarget, 2), f(r.delta, 3), f(r.bTarget, 3), f(r.both && r.both.drift, 2), r.status,
+                  '"' + r.advice.concat(r.flags).join("; ").replace(/"/g, "'") + '"'].join(","));
+    });
+    return lines.join("\n");
+  }
+
+  // ---------------------------------------------------------------- UI: diagram
+  function renderDiagram() {
+    const ns = M.notes(setup()), box = $("#diagram");
+    if (!ns.length) { box.innerHTML = ""; return; }
+    const A = analysis(), st = {};
+    A.rows.forEach(function (r) { st[r.n.i] = r; });
+    const cw = 34, W = ns.length * cw + 2, H = 86;
+    const cur = Wizard.active && $("#pane-map") && !$("#pane-map").hidden ? Wizard.cur() : null;
+    const sel = Tune.active ? Tune.sel : null;
+    let s = '<svg viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="harmonica holes">';
+    ns.forEach(function (n, k) {
+      const x = 1 + k * cw, r = st[n.i], status = r ? r.status : "unmeasured";
+      const here = (cur && cur.i === n.i) || sel === n.i;
+      const solo = Wizard.active && Wizard.mode() === "row" && here ? setup().soloRow : null;
+      s += '<g class="cell ' + n.breath + " st-" + status + (here ? " here" : "") + (Tone.last && Tone.sounding() && Tone.last.i === n.i ? " playing" : "") + '" data-i="' + n.i + '">';
+      s += '<title>' + esc(n.label + " " + n.breath + " · " + n.name + (r && r.delta !== undefined ? " · beat " + r.delta.toFixed(2) + " Hz" : "")) + "</title>";
+      s += '<text x="' + (x + cw / 2) + '" y="11" class="lab">' + esc(n.label) + "</text>";
+      s += '<rect class="slot' + (solo === "bottom" ? " taped" : "") + '" x="' + (x + 3) + '" y="16" width="' + (cw - 6) + '" height="22" rx="3"/>';
+      s += '<rect class="slot' + (solo === "top" ? " taped" : "") + '" x="' + (x + 3) + '" y="40" width="' + (cw - 6) + '" height="22" rx="3"/>';
+      s += '<text x="' + (x + cw / 2) + '" y="76" class="nm">' + esc(n.name) + "</text>";
+      s += "</g>";
+    });
+    s += "</svg>";
+    box.innerHTML = s;
+    if (Check.active) renderCheck();
+    $$(".cell", box).forEach(function (g) {
+      g.addEventListener("click", function () {
+        const i = +g.dataset.i;
+        const capturing = Wizard.active && !$("#pane-map").hidden;
+        if (!capturing) Tone.play(i);
+        if (Tune.active) { Tune.sel = i; Tune.result = null; renderTune(); renderDiagram(); }
+        else if (Wizard.active) { const p = Wizard.seq.findIndex(function (n) { return n.i === i; }); if (p >= 0) { Wizard.pos = p; Wizard.armed = false; renderWizard(); renderDiagram(); } }
+      });
+    });
+  }
+
+  // ---------------------------------------------------------------- UI: map
+  function setProgress(frac, msg) {
+    const bar = $("#w-bar");
+    if (bar) bar.style.width = (100 * frac).toFixed(0) + "%";
+    if (msg !== undefined && $("#w-msg")) $("#w-msg").textContent = msg;
+  }
+  function renderWizard() {
+    const box = $("#w-card"), st = setup();
+    if (!box) return;
+    const done = M.notes(st).filter(function (n) { const e = mapData()[n.i]; return e && e.both; }).length;
+    const doneRow = M.notes(st).filter(function (n) { const e = mapData()[n.i]; return e && e.row; }).length;
+    const total = M.notes(st).length;
+    $("#w-status").textContent = "Both rows measured: " + done + " of " + total + " · one row alone: " + doneRow + " of " + total;
+    const rs = $("#rec-start");
+    if (rs && rs.options.length !== total) renderRecStart();
+    if (!Wizard.active) {
+      box.innerHTML = '<p class="muted">Choose a pass to start. Pass 1 (both rows, normal playing) gives the beats and both reeds; pass 2 (one row alone, the other taped over) tells which reed is which and checks the foundation pitch. Pass 3 repeats only the notes that need another look.</p>' +
+        (Wizard.last ? lastLine() : "");
+      renderDiagram();
+      return;
+    }
+    const n = Wizard.cur(), mode = Wizard.mode();
+    const rowTxt = mode === "row" ? "<b>" + st.soloRow + " row only</b> — tape (or lip) over the " + (st.soloRow === "top" ? "bottom" : "top") + " row" : "both rows (play normally)";
+    box.innerHTML = '<div class="prompt"><span class="big">' + esc(n.label) + '</span> <span class="breath ' + n.breath + '">' + n.breath + "</span> " +
+      '<span class="note">' + esc(n.name) + "</span></div>" +
+      '<div class="rowtxt">' + rowTxt + '</div>' +
+      '<div class="progress"><div id="w-bar"></div></div><div id="w-msg" class="muted"></div>' +
+      '<div class="count muted">Note ' + (Wizard.pos + 1) + " of " + Wizard.seq.length + " · pass " + Wizard.pass + "</div>" +
+      (Wizard.last ? lastLine() : "");
+    renderDiagram();
+  }
+  function lastLine() {
+    const L = Wizard.last, r = L.r;
+    let t = "Last: " + L.n.label + " " + L.n.name + " — ";
+    if (L.mode === "row") t += r.single.f.toFixed(2) + " Hz" + (r.leakDb > -26 ? " (other row leaking " + r.leakDb.toFixed(0) + " dB)" : "");
+    else if (r.pair && r.pair.envOnly) t += "beat " + r.pair.delta.toFixed(2) + " Hz (from the swell; the reeds were too close to separate)";
+    else if (r.pair) t += r.pair.lo.toFixed(2) + " and " + r.pair.hi.toFixed(2) + " Hz, beat " + r.pair.delta.toFixed(2) + " Hz";
+    else t += r.single.f.toFixed(2) + " Hz, no beat found";
+    if (r.driftRange !== null && r.driftRange !== undefined && r.driftRange > 3) t += "; the pitch moved " + r.driftRange.toFixed(1) + " c — blow more steadily";
+    return '<p class="last">' + esc(t) + "</p>";
+  }
+
+  // ---------------------------------------------------------------- UI: meter
+  function drawMeter() {
+    const el = $("#meter");
+    if (!el) return;
+    const db = Math.max(-80, Math.min(0, Live.level));
+    el.style.width = ((db + 80) / 80 * 100).toFixed(0) + "%";
+    el.className = Live.peak > 0.98 ? "clip" : Live.level < setup().gateDb ? "low" : "";
+    $("#rough").textContent = Live.f ? Live.f.toFixed(1) + " Hz " + M.noteName(69 + 12 * Math.log2(Live.f / setup().a4)) : "—";
+  }
+
+  // ---------------------------------------------------------------- UI: results
+  function fmt(v, d, unit) { return v === null || v === undefined || isNaN(v) ? "—" : (+v).toFixed(d) + (unit || ""); }
+  function sgn(v, d) { return v === null || v === undefined || isNaN(v) ? "—" : (v > 0 ? "+" : "") + (+v).toFixed(d); }
+  function renderResults() {
+    const A = analysis(), st = setup();
+    const okN = A.rows.filter(function (r) { return r.status === "ok"; }).length;
+    const meas = A.rows.filter(function (r) { return r.status !== "unmeasured"; }).length;
+    let sum = "<p>" + meas + " of " + A.rows.length + " notes measured; " + okN + " within tolerance. ";
+    sum += "Foundation row: <b>" + A.foundation + "</b>" + (A.rowsUncertain ? " (assumed: the rows could not be told apart, so the lower reed of each pair is treated as the foundation)" :
+      A.conflict ? " (measured)" : st.foundation === "auto" ? " (worked out)" : "") + ". ";
+    sum += "This harp's own reference: <b>A = " + A.a4Fit.toFixed(1) + " Hz</b> (" + sgn(A.refDev, 1) + " c from " + st.a4 + "). ";
+    if (A.fitText) sum += "Its tremolo: " + esc(A.fitText) + ". ";
+    if (A.justThirds) sum += "The thirds look just-tuned (about −14 c); they are not flagged. ";
+    if (A.conflict) sum += '</p><p class="warn"><b>The measurements say the foundation is the ' + A.measuredFoundation + " row, not the " + st.foundation +
+      " row set in Setup.</b> Reed-by-reed advice is held back until that is settled; only the beats are judged. Set the foundation row to “work it out” or change it. ";
+    sum += "</p>";
+    if (st.advice === "relative") sum += '<p class="muted">Advice is relative: foundation reeds are left alone unless they are more than ' + st.tolC + " c off the harp's own reference; tremolo reeds are set against the foundation beside them.</p>";
+    $("#r-summary").innerHTML = sum;
+    const rowsHtml = A.rows.map(function (r) {
+      const topC = r.top ? M.cents(r.top, r.fNomRef) : null, botC = r.bottom ? M.cents(r.bottom, r.fNomRef) : null;
+      const reed = function (f, c, isF) {
+        return f ? f.toFixed(2) + ' <span class="c">' + sgn(c, 1) + "c</span>" + (isF ? ' <span class="tag">F</span>' : "") : "—";
+      };
+      return '<tr class="st-' + r.status + '" data-i="' + r.n.i + '"><td>' + esc(r.n.label) + "</td><td>" + r.n.breath + "</td><td>" + esc(r.n.name) + "</td>" +
+        "<td>" + fmt(r.fNomRef, 2) + "</td><td>" + reed(r.top, topC, A.foundation === "top" && r.rowsKnown) + "</td><td>" + reed(r.bottom, botC, A.foundation === "bottom" && r.rowsKnown) + "</td>" +
+        "<td>" + (r.delta !== undefined ? r.delta.toFixed(2) + (r.envOnly ? "*" : "") : "—") + "</td><td>" + fmt(r.bTarget, 2) + "</td>" +
+        "<td>" + fmt(r.cMeas, 1) + " / " + fmt(r.cTarget, 1) + "</td><td>" + (r.both && r.both.driftRange !== null && r.both.driftRange !== undefined ? fmt(r.both.driftRange, 1) : "—") + "</td>" +
+        '<td class="adv">' + esc(r.advice.concat(r.flags).join(". ") || (r.status === "ok" ? "OK" : "")) + "</td>" +
+        '<td><button class="hear" data-hear="' + r.n.i + '" title="Play the target pair">▶</button></td></tr>';
+    }).join("");
+    $("#r-table tbody").innerHTML = rowsHtml;
+    $("#g-beat").innerHTML = beatGraph(A);
+    $("#g-offset").innerHTML = offsetGraph(A);
+    $("#g-dev").innerHTML = devGraph(A);
+  }
+
+  // ---------------------------------------------------------------- graphs
+  function axes(o) {
+    // o: {W, H, L, R, T, B, xs:[m], y0, y1, log, yTicks:[], yLabel, xLabel}
+    let s = '<svg viewBox="0 0 ' + o.W + " " + o.H + '" class="graph">';
+    const X = o.X, Y = o.Y;
+    o.yTicks.forEach(function (v) {
+      s += '<line class="grid" x1="' + o.L + '" x2="' + (o.W - o.R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/>';
+      s += '<text class="tick" x="' + (o.L - 5) + '" y="' + (Y(v) + 3) + '" text-anchor="end">' + v + "</text>";
+    });
+    o.xTicks.forEach(function (t) {
+      s += '<line class="tk" x1="' + X(t.m) + '" x2="' + X(t.m) + '" y1="' + (o.H - o.B) + '" y2="' + (o.H - o.B + 4) + '"/>';
+      s += '<text class="tick" x="' + X(t.m) + '" y="' + (o.H - o.B + 15) + '" text-anchor="middle">' + esc(t.t) + "</text>";
+    });
+    s += '<text class="axl" x="' + o.L + '" y="' + (o.T - 6) + '">' + esc(o.yLabel) + "</text>";
+    return s;
+  }
+  // x axis by pitch (semitones: smooth curves) or by hole (physical order:
+  // the zig-zag a player's mouth moves through). ns: the notes shown.
+  function xScale(ns, W, L, R) {
+    const byHole = (setup().xMode || "pitch") === "hole";
+    if (byHole) {
+      const n = ns.length, pos = {};
+      ns.forEach(function (q, k) { pos[q.i] = k; });
+      const X = function (k) { return L + (k + 0.5) / n * (W - L - R); };
+      const ticks = ns.map(function (q, k) { return { m: k, t: q.label }; }).filter(function (t, k) { return n <= 26 || k % 2 === 0; });
+      return {
+        byHole: true, X: X, ticks: ticks,
+        at: function (q) { return X(pos[q.i]); },
+        order: function (a, b) { return a.n.i - b.n.i; },
+        curve: function (f) { return ns.map(function (q, k) { return X(k).toFixed(1) + "," + f(q.m).toFixed(1); }).join(" "); },
+        right: function (f) { return f(ns[n - 1].m); },
+      };
+    }
+    const ms = ns.map(function (q) { return q.m; });
+    const lo = Math.min.apply(null, ms) - 1, hi = Math.max.apply(null, ms) + 1;
+    const X = function (m) { return L + (m - lo) / (hi - lo) * (W - L - R); };
+    const ticks = []; for (let m = Math.ceil(lo / 12) * 12; m <= hi; m += 12) ticks.push({ m: m, t: "C" + (m / 12 - 1) });
+    return {
+      byHole: false, X: X, ticks: ticks,
+      at: function (q) { return X(q.m); },
+      order: function (a, b) { return a.n.m - b.n.m || a.n.i - b.n.i; },
+      curve: function (f) { let p = ""; for (let m = Math.ceil(lo); m <= hi; m++) p += X(m).toFixed(1) + "," + f(m).toFixed(1) + " "; return p; },
+      right: function (f) { return f(hi); },
+    };
+  }
+  function xNote(xs) { return xs.byHole ? "holes in order along the harp" : "notes by pitch"; }
+  function beatGraph(A) {
+    const W = 760, H = 300, L = 44, R = 118, T = 22, B = 30, st = setup();
+    const xs = xScale(A.rows.map(function (r) { return r.n; }), W, L, R), X = xs.X;
+    const vals = A.rows.filter(function (r) { return r.delta > 0; }).map(function (r) { return r.delta; }).concat(A.rows.map(function (r) { return r.bTarget; }));
+    const y0 = 0.25, y1 = Math.max(12, Math.min(60, 1.3 * Math.max.apply(null, vals.concat([1]))));
+    const Y = function (v) { return H - B - (Math.log(Math.max(y0, v)) - Math.log(y0)) / (Math.log(y1) - Math.log(y0)) * (H - B - T); };
+    const ticks = [0.25, 0.5, 1, 2, 4, 8, 16, 32].filter(function (v) { return v <= y1; });
+    let s = axes({ W: W, H: H, L: L, R: R, T: T, B: B, X: X, Y: Y, yTicks: ticks, xTicks: xs.ticks, yLabel: "beats per second (log scale) · " + xNote(xs) });
+    // Missin levels, faint
+    const ref = A.ctx.a4, ends = [];
+    M.MISSIN.forEach(function (lv, i) {
+      const f = function (m) { return Y(M.beatOf(M.hz(m, ref), M.anchorCents(m, lv[1], 4), st.rowCfg)); };
+      s += '<polyline class="ref" points="' + xs.curve(f) + '"/>';
+      ends.push({ y: xs.right(f), t: lv[0].toLowerCase() });
+    });
+    ends.sort(function (a, b) { return a.y - b.y; });
+    for (let k = 1; k < ends.length; k++) ends[k].y = Math.max(ends[k].y, ends[k - 1].y + 10);
+    ends.forEach(function (e) { s += '<text class="reflab" x="' + (W - R + 4) + '" y="' + (e.y + 3) + '">' + esc(e.t) + "</text>"; });
+    // target curve
+    s += '<polyline class="target" points="' + xs.curve(function (m) {
+      const fN = M.hz(m, ref); return Y(M.beatOf(fN, M.targetCents(st.scheme, m, fN, st.rowCfg, A.ctx), st.rowCfg));
+    }) + '"/>';
+    // measured
+    const meas = A.rows.filter(function (r) { return r.delta > 0; }).sort(xs.order);
+    s += '<polyline class="meas" points="' + meas.map(function (r) { return xs.at(r.n).toFixed(1) + "," + Y(r.delta).toFixed(1); }).join(" ") + '"/>';
+    meas.forEach(function (r) {
+      s += '<circle class="pt st-' + r.status + (r.envOnly ? " env" : "") + '" cx="' + xs.at(r.n).toFixed(1) + '" cy="' + Y(r.delta).toFixed(1) + '" r="4.5"><title>' +
+        esc(r.n.label + " " + r.n.breath + " " + r.n.name + ": beat " + r.delta.toFixed(2) + " Hz, target " + r.bTarget.toFixed(2) + " Hz") + "</title></circle>";
+    });
+    s += '<text class="leg target" x="' + (L + 8) + '" y="' + (T + 10) + '">— target (' + esc(schemeName()) + ")</text>";
+    s += '<text class="leg meas" x="' + (L + 8) + '" y="' + (T + 24) + '">● measured beat</text>';
+    return s + "</svg>";
+  }
+  // every scheme on this harp, the chosen one highlighted
+  const COMPARE = [["missin", { level: 2 }, "Missin moderately wet"], ["missin", { level: 3 }, "Missin wet"],
+                   ["cents", { cents: 12 }, "fixed 12 cents"], ["beat", { beat: 4 }, "fixed 4 Hz"],
+                   ["accordion", { cA4: 12 }, "accordion, 12 c at A4"], ["echo", {}, "Hohner Echo rule"]];
+  function schemesGraph() {
+    const st = setup(), ns = M.notes(st);
+    if (!ns.length) return "";
+    const A = analysis(), ctx = A.ctx;
+    const W = 760, H = 280, L = 44, R = 150, T = 22, B = 30;
+    const xs = xScale(ns, W, L, R), X = xs.X;
+    const y0 = 0.5, y1 = 32;
+    const Y = function (v) { return H - B - (Math.log(Math.max(y0, Math.min(y1, v))) - Math.log(y0)) / (Math.log(y1) - Math.log(y0)) * (H - B - T); };
+    let s = axes({ W: W, H: H, L: L, R: R, T: T, B: B, X: X, Y: Y, yTicks: [0.5, 1, 2, 4, 8, 16, 32], xTicks: xs.ticks, yLabel: "beats per second (log scale) · " + xNote(xs) });
+    const lines = COMPARE.map(function (c) { return { sch: { id: c[0], params: c[1] }, name: c[2], on: false }; });
+    const cur = st.scheme;
+    let found = false;
+    lines.forEach(function (l) { if (l.sch.id === cur.id && JSON.stringify(l.sch.params) === JSON.stringify(cur.params || {})) { l.on = true; found = true; } });
+    if (!found) lines.push({ sch: cur, name: schemeName() + " (chosen)", on: true });
+    const ends = [];
+    lines.forEach(function (l) {
+      const f = function (m) { const fN = M.hz(m, ctx.a4); return Y(M.beatOf(fN, M.targetCents(l.sch, m, fN, st.rowCfg, ctx), st.rowCfg)); };
+      s += '<polyline class="' + (l.on ? "target" : "ref alt") + '" points="' + xs.curve(f) + '"/>';
+      ends.push({ y: xs.right(f), t: l.name, on: l.on });
+    });
+    ends.sort(function (a, b) { return a.y - b.y; });
+    for (let k = 1; k < ends.length; k++) ends[k].y = Math.max(ends[k].y, ends[k - 1].y + 11);
+    ends.forEach(function (e) { s += '<text class="' + (e.on ? "leg target" : "reflab") + '" x="' + (W - R + 4) + '" y="' + (e.y + 3) + '">' + esc(e.t) + "</text>"; });
+    return s + "</svg>";
+  }
+  function schemeName() { const id = setup().scheme.id; const s = M.SCHEMES.filter(function (x) { return x.id === id; })[0]; return s ? s.name.replace(/ \(.*$/, "") : id; }
+  function offsetGraph(A) {
+    const W = 760, H = 240, L = 44, R = 118, T = 22, B = 30, st = setup();
+    const xs = xScale(A.rows.map(function (r) { return r.n; }), W, L, R), X = xs.X;
+    const vals = A.rows.map(function (r) { return r.cMeas; }).filter(function (v) { return v !== null && v !== undefined; }).concat(A.rows.map(function (r) { return r.cTarget; }));
+    const y1 = Math.max(10, Math.ceil(Math.max.apply(null, vals.concat([10])) / 5) * 5 + 5), y0 = Math.min(0, Math.floor(Math.min.apply(null, vals.concat([0])) / 5) * 5);
+    const Y = function (v) { return H - B - (v - y0) / (y1 - y0) * (H - B - T); };
+    const ticks = []; for (let v = y0; v <= y1; v += y1 - y0 > 40 ? 10 : 5) ticks.push(v);
+    let s = axes({ W: W, H: H, L: L, R: R, T: T, B: B, X: X, Y: Y, yTicks: ticks, xTicks: xs.ticks, yLabel: "tremolo offset, cents (tremolo reed − foundation) · " + xNote(xs) });
+    s += '<polyline class="target" points="' + xs.curve(function (m) { return Y(M.targetCents(st.scheme, m, M.hz(m, A.ctx.a4), st.rowCfg, A.ctx)); }) + '"/>';
+    A.rows.filter(function (r) { return r.cMeas !== null && r.cMeas !== undefined; }).forEach(function (r) {
+      s += '<circle class="pt st-' + r.status + '" cx="' + xs.at(r.n).toFixed(1) + '" cy="' + Y(r.cMeas).toFixed(1) + '" r="4.5"><title>' +
+        esc(r.n.label + " " + r.n.name + ": " + r.cMeas.toFixed(1) + " c, target " + r.cTarget.toFixed(1) + " c") + "</title></circle>";
+    });
+    return s + "</svg>";
+  }
+  function devGraph(A) {
+    const W = 760, H = 240, L = 44, R = 118, T = 22, B = 30;
+    const xs = xScale(A.rows.map(function (r) { return r.n; }), W, L, R), X = xs.X;
+    const pts = [];
+    A.rows.forEach(function (r) {
+      if (r.top) pts.push({ r: r, row: "top", c: M.cents(r.top, r.fNomRef) });
+      if (r.bottom) pts.push({ r: r, row: "bottom", c: M.cents(r.bottom, r.fNomRef) });
+    });
+    const mx = Math.max(20, Math.ceil(Math.max.apply(null, pts.map(function (p) { return Math.abs(p.c); }).concat([0])) / 5) * 5);
+    const Y = function (v) { return H - B - (v + mx) / (2 * mx) * (H - B - T); };
+    const ticks = []; for (let v = -mx; v <= mx; v += mx > 30 ? 10 : 5) ticks.push(v);
+    let s = axes({ W: W, H: H, L: L, R: R, T: T, B: B, X: X, Y: Y, yTicks: ticks, xTicks: xs.ticks, yLabel: "each reed, cents from the note (harp's own reference) · " + xNote(xs) });
+    s += '<line class="zero" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0) + '" y2="' + Y(0) + '"/>';
+    ["top", "bottom"].forEach(function (row) {
+      const ps = pts.filter(function (p) { return p.row === row; }).sort(function (a, b) { return xs.order(a.r, b.r); });
+      s += '<polyline class="row-' + row + '" points="' + ps.map(function (p) { return xs.at(p.r.n).toFixed(1) + "," + Y(p.c).toFixed(1); }).join(" ") + '"/>';
+      ps.forEach(function (p) {
+        s += '<circle class="dot-' + row + '" cx="' + xs.at(p.r.n).toFixed(1) + '" cy="' + Y(p.c).toFixed(1) + '" r="3.5"><title>' +
+          esc(p.r.n.label + " " + p.r.n.name + " " + row + ": " + (p.c > 0 ? "+" : "") + p.c.toFixed(1) + " c") + "</title></circle>";
+      });
+      if (ps.length) { const last = ps[ps.length - 1]; s += '<text class="rowlab row-' + row + '" x="' + (xs.at(last.r.n) + 8) + '" y="' + (Y(last.c) + 3) + '">' + row + " row</text>"; }
+    });
+    return s + "</svg>";
+  }
+
+  // ---------------------------------------------------------------- UI: tune
+  function renderTune() {
+    const ns = M.notes(setup()), box = $("#t-card");
+    if (!box || !ns.length) return;
+    if (Tune.sel >= ns.length) Tune.sel = 0;
+    const n = ns[Tune.sel], A = analysis(), row = A.rows[Tune.sel];
+    $("#t-note").innerHTML = ns.map(function (x) { return '<option value="' + x.i + '"' + (x.i === Tune.sel ? " selected" : "") + ">" + esc(x.label + " " + x.breath + " · " + x.name) + "</option>"; }).join("");
+    let h = '<div class="prompt"><span class="big">' + esc(n.label) + '</span> <span class="breath ' + n.breath + '">' + n.breath + '</span> <span class="note">' + esc(n.name) + "</span></div>";
+    h += '<p class="muted">Targets: foundation ' + fmt(row.fNomRef, 2, " Hz") + (row.fTtarget ? ", tremolo reed " + fmt(row.fTtarget, 2, " Hz") : "") + ", beat " + fmt(row.bTarget, 2, " Hz") + " (" + fmt(row.cTarget, 1, " c") + ").</p>";
+    const r = Tune.result;
+    if (!Audio_.running && !TEST) h += '<p class="warn">Start the microphone (top right).</p>';
+    else if (!r) h += '<p class="muted">Play the note and hold it steady…</p>';
+    else if (r.pair) {
+      const d = r.pair.delta - row.bTarget;
+      h += '<div class="readout"><div><span class="lbl">beat</span><span class="val">' + r.pair.delta.toFixed(2) + ' Hz</span><span class="' + (Math.abs(d) <= Math.max(setup().tolB, 0.1 * row.bTarget) ? "ok" : "bad") + '">' + (d > 0 ? "+" : "") + d.toFixed(2) + " Hz " + (Math.abs(d) < 0.05 ? "" : d > 0 ? "too wet" : "too dry") + "</span></div>";
+      if (!r.pair.envOnly) h += "<div><span class=\"lbl\">reeds</span><span class=\"val\">" + r.pair.lo.toFixed(2) + " / " + r.pair.hi.toFixed(2) + " Hz</span><span class=\"muted\">" +
+        sgn(M.cents(r.pair.lo, row.fNomRef), 1) + " c / " + sgn(M.cents(r.pair.hi, row.fNomRef), 1) + " c</span></div>";
+      else h += '<div class="muted">The reeds are too close to separate in this window: hold the note longer.</div>';
+      h += "</div>";
+    } else {
+      const f = r.single.f;
+      const cF = M.cents(f, row.fNomRef), cT = row.fTtarget ? M.cents(f, row.fTtarget) : null;
+      const which = cT !== null && Math.abs(cT) < Math.abs(cF) ? "tremolo" : "foundation";
+      const c = which === "tremolo" ? cT : cF;
+      h += '<div class="readout"><div><span class="lbl">one reed</span><span class="val">' + f.toFixed(2) + ' Hz</span><span class="' + (Math.abs(c) <= setup().tolC ? "ok" : "bad") + '">' + sgn(c, 1) + " c from the " + which + " target</span></div>";
+      h += '<div class="needle"><div class="mark" style="left:' + (50 + Math.max(-50, Math.min(50, c * 2.5))).toFixed(1) + '%"></div></div></div>';
+      if (r.leakDb > -26) h += '<p class="warn">The other row is sounding too (' + r.leakDb.toFixed(0) + " dB): cover it better.</p>";
+    }
+    box.innerHTML = h;
+  }
+
+  // ---------------------------------------------------------------- mic button
+  async function toggleMic() {
+    const b = $("#mic");
+    if (Audio_.running) { Audio_.stop(); b.textContent = "Start microphone"; $("#micinfo").textContent = ""; return; }
+    try {
+      await Audio_.start();
+      b.textContent = "Stop microphone";
+      $("#micinfo").textContent = Math.round(Audio_.sr) + " Hz · " + Audio_.kind + (Audio_.warn.length ? " · warning: " + Audio_.warn.join(", ") : "");
+    } catch (e) {
+      alert("The microphone could not be started: " + e.message);
+    }
+  }
+
+  function renderAll() { renderSetup(); renderWizard(); renderDiagram(); if (!$("#pane-results").hidden) renderResults(); if (Tune.active) renderTune(); }
+
+  function init() {
+    // the simulated-harp test runs the analysis on the main thread (Workers are
+    // unreliable under headless Chrome's virtual time); ?worktest checks the Worker
+    if (!/[?&]noworker\b/.test(location.search) && !TEST) Work.init();
+    if (/[?&]worktest\b/.test(location.search)) {            // does the Worker answer?
+      const sr = 48000, x = new Float64Array(sr * 2);
+      for (let i = 0; i < x.length; i++) x[i] = 0.3 * Math.sin(2 * Math.PI * 440 * i / sr) + 0.25 * Math.sin(2 * Math.PI * 444 * i / sr);
+      document.title = "WORKTEST waiting";
+      setTimeout(function () {                          // after the ping
+        const via = Work.ready ? "worker" : "main thread";
+        Work.run(x, sr, 442, { deltaMax: 25 }, function (r) { document.title = "WORKTEST done via " + via + ", beat " + (r && r.pair ? r.pair.delta.toFixed(3) : "none"); });
+      }, 2500);
+    }
+    $$(".tab").forEach(function (t) { t.addEventListener("click", function () { showTab(t.dataset.tab); }); });
+    let hideNote = false;
+    try { hideNote = localStorage.getItem(STORE + ".expnote") === "hidden"; } catch (e) { hideNote = false; }
+    if (hideNote && !TEST) $("#expnote").hidden = true;
+    $("#expclose").addEventListener("click", function () { $("#expnote").hidden = true; try { localStorage.setItem(STORE + ".expnote", "hidden"); } catch (e) { /* private */ } });
+    $("#tone-stop").addEventListener("click", function () { Tone.stop(); });
+    $("#q-reset").addEventListener("click", function () { Check.reset(); });
+    $("#mic").addEventListener("click", toggleMic);
+    bindSetup();
+    bindRec();
+    $("#w-p1").addEventListener("click", function () { Wizard.start(1); });
+    $("#w-p2").addEventListener("click", function () { Wizard.start(2); });
+    $("#w-p3").addEventListener("click", function () { Wizard.start(3); });
+    $("#w-skip").addEventListener("click", function () { Wizard.skip(); });
+    $("#w-back").addEventListener("click", function () { Wizard.back(); });
+    $("#w-stop").addEventListener("click", function () { Wizard.active = false; renderWizard(); });
+    $("#t-note").addEventListener("change", function (e) { Tune.sel = +e.target.value; Tune.result = null; renderTune(); renderDiagram(); });
+    $("#t-saveboth").addEventListener("click", function () { tuneSave("both"); });
+    $("#t-saverow").addEventListener("click", function () { tuneSave("row"); });
+    $("#r-print").addEventListener("click", function () { window.print(); });
+    $("#r-table").addEventListener("click", function (e) {
+      const hb = e.target.closest("button[data-hear]");
+      if (hb) { const sel = $("#tone-mode"), keep = sel.value; sel.value = "pair"; Tone.play(+hb.dataset.hear); sel.value = keep; return; }
+      const tr = e.target.closest("tr[data-i]");
+      if (tr) { Tune.sel = +tr.dataset.i; Tune.result = null; showTab("tune"); }
+    });
+    if (/[?&]x=hole\b/.test(location.search)) setup().xMode = "hole";
+    renderSetup();
+    showTab("check");
+    const q = /[?&]tab=(\w+)/.exec(location.search), pp = /[?&]pass=(\d)/.exec(location.search);
+    if (q && !TEST) showTab(q[1]);
+    if (pp && !TEST) { Wizard.start(+pp[1]); showTab("map"); }
+    if (TEST && /[?&]check\b/.test(location.search)) Test.runCheck();
+    else if (TEST && /[?&]rec\b/.test(location.search)) Test.runRec();
+    else if (TEST) Test.run();
+  }
+  function tuneSave(kind) {
+    const r = Tune.result;
+    if (!r) return;
+    const e = mapData()[Tune.sel] || (mapData()[Tune.sel] = {});
+    if (kind === "both") e.both = slim(r); else { e.row = slim(r); e.rowName = setup().soloRow; }
+    save(); renderDiagram();
+  }
+
+  // ---------------------------------------------------------------- test mode
+  // A simulated harp (C, 24-hole, A = 442, foundation bottom, Missin "wet"
+  // with a too-wet, a too-dry and a sharp foundation reed) played into the
+  // real pipeline as fast as the page can analyse it.
+  const Test = {
+    errors: [],
+    run: function () {
+      const T_ = this;
+      window.addEventListener("error", function (e) { T_.errors.push((e.message || "error") + " @" + (e.lineno || "?")); });
+      const sr = 48000;
+      Audio_.init(sr); Audio_.running = true;
+      store = { current: "test", harps: { test: { setup: JSON.parse(JSON.stringify(DEFAULT_SETUP)), map: {} } } };
+      setup().scheme = { id: "missin", params: { level: 3 } };
+      renderAll();
+      const ns = M.notes(setup()), prof = {};
+      ns.forEach(function (n, i) {
+        let fF = M.hz(n.m, 442);
+        if (i === 10) fF *= Math.pow(2, 8 / 1200);
+        let c = M.anchorCents(n.m, M.MISSIN[3][1], 4);
+        if (i === 5) c += 6;
+        if (i === 17) c -= 5;
+        prof[i] = { fF: fF, fT: fF * Math.pow(2, c / 1200) };
+      });
+      this.prof = prof;
+      let seed = 7;
+      const rnd = function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+      const phases = {};
+      const self = this;
+      let t = 0, silence = 0.4, lastKey = null, pass = 1;
+      const log = [];
+      Wizard.start(1);
+      showTab("map");
+      const step = function () {
+        if (!Wizard.active) {
+          if (pass === 1) { pass = 2; setup().soloRow = "bottom"; Wizard.start(2); silence = 0.4; }
+          else return self.check(log);
+        }
+        const n = Wizard.cur(), key = n.i + ":" + Wizard.pass;
+        if (key !== lastKey) { if (lastKey !== null) silence = 0.35; lastKey = key; }
+        const blk = new Float32Array(2048);
+        if (silence > 0 || Wizard.busy) {
+          for (let i = 0; i < blk.length; i++) blk[i] = 0.0003 * (rnd() - 0.5);
+          silence -= blk.length / sr;
+        } else {
+          const p = prof[n.i], fs = Wizard.mode() === "row" || n.i === 20 ? [p.fF] : [p.fF, p.fT];
+          for (let j = 0; j < fs.length; j++) {
+            const id = n.i + ":" + j, f = fs[j];
+            if (!phases[id]) phases[id] = { ph: rnd() * 6.28 };
+            const ph = phases[id], amp = j ? 0.22 : 0.28;
+            for (let i = 0; i < blk.length; i++) {
+              ph.ph += 2 * Math.PI * f / sr;
+              blk[i] += amp * (Math.sin(ph.ph) + 0.5 * Math.sin(2 * ph.ph + 0.7) + 0.3 * Math.sin(3 * ph.ph + 1.3) + 0.15 * Math.sin(4 * ph.ph + 2.1));
+            }
+          }
+          for (let i = 0; i < blk.length; i++) blk[i] += 0.002 * (rnd() - 0.5);
+        }
+        Audio_.push(Audio_.n, blk);
+        t++;
+        if (t % 200 === 0) document.title = "TEST RUNNING pass " + Wizard.pass + " note " + Wizard.pos + " t " + t;
+        if (t > 20000) return self.check(log, "timeout at pass " + Wizard.pass + " note " + Wizard.pos);
+        setTimeout(step, 0);
+      };
+      step();
+    },
+    // the same harp as one recording per pass: breaths between notes, a short
+    // blip (ignored), a stray wrong note (ignored) and one note left out in pass 1
+    runRec: function () {
+      const sr = 44100;
+      store = { current: "test", harps: { test: { setup: JSON.parse(JSON.stringify(DEFAULT_SETUP)), map: {} } } };
+      setup().scheme = { id: "missin", params: { level: 3 } };
+      setup().soloRow = "bottom";
+      renderAll();
+      this.profile();
+      const prof = this.prof, ns = M.notes(setup());
+      let seed = 11;
+      const rnd = function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+      const make = function (pass) {
+        const parts = [];
+        const gap = function (t) { const g = new Float64Array(Math.round(t * sr)); for (let i = 0; i < g.length; i++) g[i] = 0.001 * (rnd() - 0.5); parts.push(g); };
+        const tone = function (fs, T) {
+          const n = Math.round(T * sr), y = new Float64Array(n);
+          fs.forEach(function (f, j) {
+            let ph = rnd() * 6.28; const amp = j ? 0.22 : 0.28;
+            for (let i = 0; i < n; i++) {
+              ph += 2 * Math.PI * f / sr;
+              const env = Math.min(1, i / (0.05 * sr)) * Math.min(1, (n - i) / (0.05 * sr));
+              y[i] += env * amp * (Math.sin(ph) + 0.5 * Math.sin(2 * ph + 0.7) + 0.3 * Math.sin(3 * ph + 1.3) + 0.15 * Math.sin(4 * ph + 2.1));
+            }
+          });
+          for (let i = 0; i < n; i++) y[i] += 0.003 * (rnd() - 0.5);
+          parts.push(y);
+        };
+        gap(0.6);
+        tone([300], 0.3); gap(0.5);                        // a blip: too short, ignored
+        ns.forEach(function (n) {
+          if (pass === 1 && n.i === 7) return;               // left out
+          if (pass === 1 && n.i === 12) { tone([M.hz(n.m - 3, 442)], 1.5); gap(0.5); }   // a stray wrong note
+          const p = prof[n.i];
+          tone(pass === 2 || n.i === 20 ? [p.fF] : [p.fF, p.fT], (pass === 2 ? 2.0 : 3.4) + 0.4 * rnd());
+          gap(0.4 + 0.3 * rnd());
+        });
+        let len = 0; parts.forEach(function (q) { len += q.length; });
+        const x = new Float64Array(len); let o = 0;
+        parts.forEach(function (q) { x.set(q, o); o += q.length; });
+        return x;
+      };
+      const self = this;
+      Rec.run(make(1), sr, 1, 0, function () {}, function (out1, miss1) {
+        Rec.run(make(2), sr, 2, 0, function () {}, function (out2, miss2) {
+          const errs = [];
+          const ign = out1.filter(function (o) { return !o.note; }).length;
+          if (ign !== 1) errs.push("pass 1 ignored " + ign + " sounds (expected the stray note)");
+          if (!out1.some(function (o) { return o.note && o.note.i === 7 && /not found/.test(o.why || ""); })) errs.push("left-out note not reported");
+          const m1 = out1.filter(function (o) { return o.r; }).length, m2 = out2.filter(function (o) { return o.r; }).length;
+          if (m1 !== 23 || m2 !== 24) errs.push("measured " + m1 + "/" + m2);
+          const A = analysis();
+          const flagged = A.rows.filter(function (r) { return r.status !== "ok" && r.status !== "unmeasured"; }).map(function (r) { return r.n.i; });
+          if (JSON.stringify(flagged) !== "[5,10,17,20]") errs.push("flagged " + JSON.stringify(flagged));
+          let worstB = 0;
+          A.rows.forEach(function (r) { const p = prof[r.n.i]; if (r.delta !== undefined && r.n.i !== 20) worstB = Math.max(worstB, Math.abs(r.delta - (p.fT - p.fF))); });
+          if (worstB > 0.05) errs.push("beat err " + worstB.toFixed(3));
+          if (Math.abs(A.a4Fit - 442) > 0.1) errs.push("a4 " + A.a4Fit.toFixed(2));
+          document.title = errs.length ? "RECTEST FAIL " + errs.join("; ") : "RECTEST PASS beat " + worstB.toFixed(3) + " Hz";
+        });
+      });
+    },
+    // the quick check: a C harp at A = 443 played hole by hole, first with the
+    // right settings, then with the octave set wrong (it must suggest the fix);
+    // then a reference tone, which must not be read as a note
+    runCheck: function () {
+      const sr = 48000, errs = [], T_ = this;
+      window.addEventListener("error", function (e) { T_.errors.push((e.message || "error") + " @" + (e.lineno || "?")); });
+      Audio_.init(sr); Audio_.running = true;
+      store = { current: "test", harps: { test: { setup: JSON.parse(JSON.stringify(DEFAULT_SETUP)), map: {} } } };
+      setup().scheme = { id: "missin", params: { level: 3 } };
+      renderAll(); showTab("check");
+      let seed = 5;
+      const rnd = function () { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+      const push = function (fs, T) {
+        const nb = Math.round(T * sr / 2048), ph = fs.map(function () { return rnd() * 6.28; });
+        for (let b = 0; b < nb; b++) {
+          const blk = new Float32Array(2048);
+          for (let i = 0; i < 2048; i++) {
+            fs.forEach(function (f, j) { ph[j] += 2 * Math.PI * f / sr; blk[i] += (j ? 0.22 : 0.28) * (Math.sin(ph[j]) + 0.5 * Math.sin(2 * ph[j] + 0.7) + 0.3 * Math.sin(3 * ph[j] + 1.3)); });
+            blk[i] += fs.length ? 0.002 * (rnd() - 0.5) : 0.0003 * (rnd() - 0.5);
+          }
+          Audio_.push(Audio_.n, blk);
+        }
+      };
+      const ns = M.notes(setup()), pick = [2, 5, 0, 9, 14, 20, 7, 3];
+      const play = function (i) { const f = M.hz(ns[i].m, 443); push([f, f * Math.pow(2, 12 / 1200)], 0.8); push([], 0.4); };
+      push([], 0.3);
+      pick.forEach(play);
+      let b = Check.best();
+      if (b.n !== pick.length || b.cur !== pick.length) errs.push("right settings: " + b.cur + " of " + b.n + " fit");
+      const seen = $$("#diagram .cell.seen").map(function (g) { return +g.dataset.i; }).sort(function (x, y) { return x - y; });
+      if (JSON.stringify(seen) !== JSON.stringify(pick.slice().sort(function (x, y) { return x - y; }))) errs.push("lit holes " + JSON.stringify(seen));
+      if (!/These settings fit/.test($("#q-verdict").textContent)) errs.push("verdict: " + $("#q-verdict").textContent.slice(0, 80));
+      // the same harp with the octave set one up: the check must say so
+      setup().octave = 1; renderSetup(); Check.reset();
+      pick.forEach(play);
+      b = Check.best();
+      if (!(b.top && b.top.octave === 0 && b.top.key[1] === 60 && b.cur < b.n)) errs.push("wrong octave not caught: " + JSON.stringify(b));
+      if (!/Octave shift: none/.test($("#q-verdict").textContent)) errs.push("octave verdict: " + $("#q-verdict").textContent.slice(0, 100));
+      const ap = $("#q-apply");
+      if (ap) ap.click(); else errs.push("no apply button");
+      if (setup().octave !== 0) errs.push("apply left octave " + setup().octave);
+      // a reference tone: right frequencies, and muted from the readings
+      Check.reset();
+      $("#tone-mode").value = "pair";
+      Tone.play(5);
+      const q = Tone.freqs(5), L = Tone.last;
+      if (!L || L.fs.length !== 2) errs.push("tone: " + JSON.stringify(L));
+      else {
+        const beat = L.fs[1] - L.fs[0], want = q.r.bTarget;
+        if (Math.abs(beat - want) > 0.01) errs.push("tone beat " + beat.toFixed(3) + " want " + want.toFixed(3));
+        if (Math.abs(M.cents(L.fs[0], M.hz(ns[5].m, setup().a4))) > 0.01) errs.push("tone foundation off");
+      }
+      if (!Tone.sounding()) errs.push("tone not sounding");
+      const f5 = M.hz(ns[5].m, 443);
+      push([f5, f5 * 1.007], 0.8);
+      if (Check.events.length) errs.push("the tone was read as a note");
+      Tone.stop(); Tone.until = -1e9;
+      push([], 0.4); play(5);
+      if (Check.events.length !== 1) errs.push("after the tone: " + Check.events.length + " notes");
+      $("#tone-mode").value = "f";
+      Tone.play(3);
+      if (!Tone.last || Tone.last.fs.length !== 1) errs.push("single tone");
+      Tone.stop();
+      if (Test.errors.length) errs.push("page errors: " + Test.errors.join(" | "));
+      document.title = errs.length ? "CHECKTEST FAIL " + errs.join("; ") : "CHECKTEST PASS";
+    },
+    profile: function () {
+      const ns = M.notes(setup()), prof = {};
+      ns.forEach(function (n, i) {
+        let fF = M.hz(n.m, 442);
+        if (i === 10) fF *= Math.pow(2, 8 / 1200);
+        let c = M.anchorCents(n.m, M.MISSIN[3][1], 4);
+        if (i === 5) c += 6;
+        if (i === 17) c -= 5;
+        prof[i] = { fF: fF, fT: fF * Math.pow(2, c / 1200) };
+      });
+      this.prof = prof;
+    },
+    check: function (log, why) {
+      const A = analysis();
+      const errs = [];
+      if (why) errs.push(why);
+      if (Test.errors.length) errs.push("page errors: " + Test.errors.slice(0, 3).join(" | "));
+
+      const bad = A.rows.filter(function (r) { return r.status !== "ok"; }).map(function (r) { return r.n.i; });
+      if (JSON.stringify(bad) !== "[5,10,17,20]") errs.push("flagged " + JSON.stringify(bad));
+      if (Math.abs(A.a4Fit - 442) > 0.1) errs.push("a4 " + A.a4Fit.toFixed(2));
+      if (A.foundation !== "bottom") errs.push("foundation " + A.foundation);
+      let worstB = 0, worstF = 0;
+      A.rows.forEach(function (r) {
+        const p = Test.prof[r.n.i];
+        if (r.n.i === 20) { if (!r.dead) errs.push("silent reed not flagged"); return; }
+        if (r.delta === undefined) { errs.push("no beat at " + r.n.i); return; }
+        worstB = Math.max(worstB, Math.abs(r.delta - (p.fT - p.fF)));
+        if (r.fF) worstF = Math.max(worstF, Math.abs(M.cents(r.fF, p.fF)));
+      });
+      if (worstB > 0.05) errs.push("beat err " + worstB.toFixed(3));
+      if (worstF > 0.5) errs.push("foundation err " + worstF.toFixed(2) + " c");
+      if (errs.length) errs.push("(wizard busy=" + Wizard.busy + " armed=" + Wizard.armed + " work.busy=" + Work.busy + ")");
+      showTab("results");
+      document.title = errs.length ? "TEST FAIL " + errs.join("; ") : "TEST PASS beat " + worstB.toFixed(3) + " Hz, foundation " + worstF.toFixed(2) + " c";
+      const out = document.createElement("pre"); out.id = "testout"; out.textContent = document.title; document.body.appendChild(out);
+    },
+  };
+
+  return { init: init, Audio: Audio_, Model: M, Check: Check, Tone: Tone };
+})();
+window.addEventListener("DOMContentLoaded", App.init);
+</script>
+</body>
+</html>
